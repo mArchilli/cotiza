@@ -62,6 +62,8 @@ Tiene que decir `Listo`.
 
 Tiene que terminar en **`Sin problemas`**. Los renglones `AVISO:` no frenan.
 
+En Hostinger es normal `AVISO: desactivadas en PHP: proc_open`: el deploy está preparado para eso.
+
 ### 4. Deploy real (en segundo plano)
 
 ```powershell
@@ -166,6 +168,20 @@ Tiene que decir `FUNCIONA CON: enlace simbólico` (o `.htaccess`).
 **J. Entrar a la app**, y cargar los Excel desde **Preciarios → Cargar archivo**: primero Obra, después Fondo Compensador.
 
 ---
+
+## El hosting no tiene `proc_open`
+
+El PHP de consola de Hostinger no puede lanzar otros programas. Por eso:
+
+- El script corre `composer install --no-scripts` y después `artisan package:discover`. **No corras `composer install` a mano sin `--no-scripts`.**
+- El enlace `public/storage` lo crea el script; `artisan storage:link` puede fallar.
+- Si algún día configurás un cron, que llame al comando directo y **no** a `schedule:run` (que necesita `proc_open`):
+
+  ```
+  0 4 * * * cd ~/cotiza/current && /opt/alt/php84/usr/bin/php artisan cotiza:limpiar-importaciones
+  ```
+
+- Para el correo, usar `MAIL_MAILER=smtp`, no `sendmail`.
 
 ## Si alguien olvida la contraseña
 

@@ -438,6 +438,10 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
   - No se configura `schedule:run`. Las importaciones viejas se limpian a mano con `php artisan cotiza:limpiar-importaciones`.
   - Para activar el correo: completar `MAIL_*`, poner `COTIZA_CORREO_ACTIVO=true` en el `.env` y correr `php artisan config:cache`.
 - **Sin queue workers**: nada puede depender de procesos en segundo plano.
+- **`proc_open` está desactivado en el PHP del hosting.** Nada puede lanzar programas desde PHP (`proc_open`, `exec`, `Process`):
+  - El deploy corre `composer install --no-scripts` y después `artisan package:discover`. Un script nuevo en `composer.json` que haga falta en producción hay que agregarlo a `instalar_dependencias` de `deploy/actualizar.sh`.
+  - El enlace `public/storage` lo crea el script con `ln`, no `artisan storage:link`.
+  - No sirven `schedule:run` (un cron tiene que llamar al comando directo), `MAIL_MAILER=sendmail` ni `artisan about`.
 
 ### Estructura en `~/cotiza/` (fuera de la carpeta pública)
 

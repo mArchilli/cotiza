@@ -139,6 +139,17 @@ composer_() {
     if head -c 200 "$ruta" | grep -qE '<\?php|env php'; then "$PHP" "$ruta" --no-ansi "$@"; else "$ruta" --no-ansi "$@"; fi
 }
 
+# Los scripts de composer.json necesitan proc_open, que el hosting tiene
+# desactivado: Composer corre con --no-scripts y lo que hacían se corre directo.
+# De post-autoload-dump solo hace falta package:discover (el otro paso, de
+# Laravel, borra cachés que en una versión nueva no existen).
+instalar_dependencias() { # carpeta, [opciones de composer...]
+    local carpeta="$1"
+    shift
+    (cd "$carpeta" && correr composer_ install --no-dev --optimize-autoloader --no-scripts --no-interaction --no-progress --prefer-dist "$@") \
+        && (cd "$carpeta" && correr "$PHP" artisan package:discover --no-ansi --no-interaction)
+}
+
 # --- .env, dirección del sitio y carpeta del subdominio ---------------------
 
 revisar_env() {
@@ -434,6 +445,8 @@ ensayo() {
     if [ "${v:-0}" -ge "$PHP_MINIMO" ]; then bien "PHP $("$PHP" -r 'echo PHP_VERSION;')"; else problema "hace falta PHP 8.3 o más en $PHP."; fi
     v="$("$PHP" -r 'echo implode(" ", array_filter(array_slice($argv, 1), fn ($e) => ! extension_loaded($e)));' $EXTENSIONES)"
     if [ -z "$v" ]; then bien "extensiones de PHP"; else problema "faltan extensiones de PHP: $v"; fi
+    v="$("$PHP" -r 'echo implode(" ", array_filter(["proc_open", "exec", "shell_exec", "symlink"], fn ($f) => ! function_exists($f)));')"
+    if [ -z "$v" ]; then bien "PHP puede lanzar procesos"; else aviso "desactivadas en PHP: $v. El deploy no las necesita; schedule:run (cron) y el correo por sendmail sí usan proc_open."; fi
     for v in curl tar sha256sum gzip; do command -v $v >/dev/null || problema "falta el comando $v"; done
     command -v mysqldump >/dev/null || command -v mariadb-dump >/dev/null || problema "falta mysqldump"
     command -v mysql >/dev/null || command -v mariadb >/dev/null || problema "falta el cliente mysql"
@@ -462,7 +475,7 @@ ensayo() {
 
         decir "composer install --dry-run:"
         # Sin la lista de paquetes, uno por renglón.
-        if (cd "$nueva" && composer_ install --no-dev --dry-run --no-interaction --no-progress </dev/null 2>&1 | grep -v '^ *- ' | fechar) \
+        if (cd "$nueva" && composer_ install --no-dev --no-scripts --dry-run --no-interaction --no-progress </dev/null 2>&1 | grep -v '^ *- ' | fechar) \
             && (cd "$nueva" && correr composer_ check-platform-reqs --lock --no-dev --no-interaction); then
             bien "las dependencias se pueden instalar"
         else
@@ -499,7 +512,7 @@ ensayar_migraciones() {
 
     decir "Preparando una copia temporal para ver el SQL (no toca la base)..."
     ln -s "$ARCHIVO_ENV" "$nueva/.env"
-    if (cd "$nueva" && composer_ install --no-dev --no-interaction --no-progress --quiet </dev/null 2>&1 | fechar) \
+    if instalar_dependencias "$nueva" --quiet \
         && (cd "$nueva" && correr "$PHP" artisan migrate --pretend --force --no-interaction); then
         bien "migrate --pretend"
     else
@@ -694,8 +707,7 @@ actualizar() {
     mkdir -p "$NUEVA/bootstrap/cache"
 
     decir "3. composer install (puede tardar unos minutos)"
-    (cd "$NUEVA" && correr composer_ install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist) \
-        || fallar "composer install"
+    instalar_dependencias "$NUEVA" || fallar "composer install o package:discover"
 
     pendientes="$(ayuda pendientes "$ARCHIVO_ENV" "$NUEVA/database/migrations" 2>&1)" || fallar "no pude leer la base: $pendientes"
     if [ -n "$pendientes" ]; then
@@ -715,10 +727,10 @@ actualizar() {
     [ -n "$pendientes" ] && MIGRADO=si
     (cd "$NUEVA" && correr "$PHP" artisan migrate --force --no-interaction) || fallar "migrate"
 
-    decir "6. storage:link y cachés"
-    # Algunos hostings no dejan que PHP cree enlaces: en ese caso lo hace la consola.
-    (cd "$NUEVA" && correr "$PHP" artisan storage:link --no-interaction) && [ -e "$NUEVA/public/storage" ] \
-        || ln -s "$COMPARTIDO/storage/app/public" "$NUEVA/public/storage" || fallar "no pude enlazar public/storage"
+    decir "6. Enlace public/storage y cachés"
+    # Con la consola y no con artisan storage:link: si PHP no puede crear enlaces,
+    # el intento deja un ERROR en el log y la verificación 9e volvería atrás.
+    ln -sfn "$COMPARTIDO/storage/app/public" "$NUEVA/public/storage" || fallar "no pude enlazar public/storage"
     for intento in config:cache route:cache view:cache; do
         (cd "$NUEVA" && correr "$PHP" artisan $intento --no-interaction) || fallar "artisan $intento"
     done
