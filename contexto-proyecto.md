@@ -78,10 +78,67 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - Hojas a importar:
   - `PRESUPUESTO BASE` → preciario Obra
   - `PRESUPUESTO FDO COMP.` → preciario Fondo Compensador
+- Son **22 rubros** (21 es "Limpieza de obra" y 22 "Varios"). Obra tiene 56 títulos y 838 partidas; Fondo Compensador, 56 y 827.
+- El encabezado ocupa dos filas, las designaciones y los precios de Obra son fórmulas, y después del cómputo hay una planilla resumen que repite los rubros.
+- La columna ITEM puede tener un punto (`1.1`, `2.10`), guardado como texto.
 - Particularidades actuales:
   - Fondo Compensador = Obra × 1,25, salvo el ítem `4.2.4`. (Es un dato observado, no una regla: los precios se importan, no se calculan.)
   - Fondo Compensador no tiene los ítems `10.7.16` a `10.7.26`.
-  - Fondo Compensador repite el código `12.3.54`: **el importador debe detectarlo**.
+  - Fondo Compensador repite el código `12.3.54` y corre los dos siguientes de 12.3 respecto de Obra. El importador lo detecta y sugiere `12.3.55` y `12.3.56`.
+  - 13 partidas tienen precio 0 y `22.40` usa la unidad `mes`, que no está entre las conocidas.
+
+## Importador
+
+Código en `app/Importacion/`. Cada paso es independiente:
+
+1. **`LectorPlanilla`** (archivo → filas): `.xlsx` carga solo la hoja pedida, sin estilos y sin límite de filas; en las fórmulas usa **el valor que guardó Excel, nunca recalcula** (sin valor o con `#DIV/0!`, `#REF!`, etc. queda marcada como error). `.csv` detecta `;` o `,` y UTF-8 o Windows-1252.
+2. **`ParserPreciario`** (filas → rubros e ítems, sin base): ubica las columnas por título, lee `MES BASE: <MES> <AÑO>`, normaliza unidades, redondea precios a 4 decimales con `bcmath` y junta avisos con número de fila.
+3. **`ComparadorPreciario`** (solo lee la base): nuevos, faltantes, cambios de precio, otros cambios, conflictos y repetidos, contra el catálogo y la versión vigente.
+4. **`AplicadorImportacion`** (una transacción, todo o nada): crea la versión en borrador, los rubros e ítems nuevos y los precios, con los modelos.
+
+### Reglas de jerarquía
+
+| Fila | Qué es |
+| --- | --- |
+| RUBRO entero (`1`) | Rubro |
+| RUBRO `x.y` con precio o unidad | Partida `x.y` |
+| RUBRO `x.y` sin precio ni unidad | Título `x.y` |
+| RUBRO `x.y` con ITEM `n` | Partida `x.y.n`; `x.y` queda como ítem actual, sin título |
+| Sin RUBRO, con ITEM `n` | Partida `x.y.n` del ítem actual; si no hay (rubros 7, 17, 18), `rubro.n` |
+| Sin código, unidad ni precio | Subgrupo de las partidas que siguen, hasta que cambie el ítem |
+| RUBRO `COSTO`, `TOTAL`, `PLANILLA RESUMEN`, etc. | Fin del cómputo |
+
+### Conflictos y bloqueos
+
+- **Conflicto:** el código existe con otra designación. Si solo cambian mayúsculas, tildes, espacios o el punto final, no es conflicto sino un cambio.
+- Si la designación del archivo es la de otro ítem, se sugiere ese código y se resuelve con `--aplicar-sugerencias`. Si no hay sugerencia, se acepta el texto nuevo con `--actualizar-catalogo`.
+- No se aplica nada si quedan conflictos o códigos repetidos, falta el mes base o no hay ítems.
+- Los avisos (sin precio, precio 0, error de celda, etc.) **no bloquean**: revisarlos en la vista previa.
+- Los ítems que no vienen en el archivo no se borran: quedan sin precio en esa versión.
+
+### Comando
+
+```bash
+# Ver qué pasaría, sin escribir nada
+php artisan cotiza:importar-preciario obra ruta/obra.xlsx --vista-previa
+
+# Importar y dejar vigente
+php artisan cotiza:importar-preciario obra ruta/obra.xlsx --vigente --usuario=correo@ejemplo.com
+
+# Fondo Compensador (después de Obra), corrigiendo la numeración
+php artisan cotiza:importar-preciario fondo-compensador ruta/fondo.xlsx --aplicar-sugerencias --vigente
+
+# CSV sin mes base en el archivo
+php artisan cotiza:importar-preciario obra ruta/obra.csv --mes-base=2026-09
+```
+
+Otras opciones: `--hoja=` (por defecto, la de `config/cotiza.php`) y `--actualizar-catalogo`.
+
+**Obra se importa primero:** define el catálogo contra el que se comparan los demás.
+
+### Archivos originales
+
+Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se commitean** ni se copian a los tests; las pruebas usan planillas sintéticas (`tests/Support/Planillas.php`).
 
 ## Diseño
 
@@ -135,7 +192,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 
 ## Puesta en marcha local
 
-1. `composer install` y `npm install`
+1. `composer install` y `npm install` (PHP necesita las extensiones `bcmath`, `zip` y `gd`)
 2. Copiar `.env.example` a `.env`, crear la base MySQL `cotiza` y correr `php artisan key:generate`
 3. Completar `SUPERADMIN_NAME`, `SUPERADMIN_EMAIL` y `SUPERADMIN_PASSWORD`
 4. `php artisan migrate --seed`
@@ -147,6 +204,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`) y `CerrarSesionSiInactivo`
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
+- Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
 - Traducciones: `lang/es/` y `lang/es.json`
 - Textos de pantalla: escritos directo en español en `resources/js/`
@@ -160,7 +218,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 | 1 | Base | Hecha |
 | 2 | Diseño y login | Hecha |
 | 3 | Catálogo | Hecha |
-| 4 | Importador | Pendiente |
+| 4 | Importador | Hecha |
 | 5 | Pantalla de carga con vista previa | Pendiente |
 | 6 | Carga inicial | Pendiente |
 | 7 | Contratistas | Pendiente |

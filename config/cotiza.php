@@ -12,4 +12,10 @@ return [
         'password' => env('SUPERADMIN_PASSWORD'),
     ],
 
+    /* Hoja del Excel que se importa por defecto para cada preciario (por slug). */
+    'hojas' => [
+        'obra' => 'PRESUPUESTO BASE',
+        'fondo-compensador' => 'PRESUPUESTO FDO COMP.',
+    ],
+
 ];

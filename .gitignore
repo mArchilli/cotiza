@@ -21,3 +21,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Excel reales de preciarios: nunca se commitean
+/storage/app/private/preciarios-originales/

@@ -9,6 +9,8 @@ namespace App\Support;
  */
 class NormalizadorUnidad
 {
+    public const CONOCIDAS = ['m2', 'ml', 'm3', 'u', 'nº', 'gl', 'rollo', 'dia'];
+
     private const EQUIVALENCIAS = [
         'n°' => 'nº',
         'no' => 'nº',
