@@ -1,10 +1,10 @@
+import CampoNumero from '@/Components/CampoNumero';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SeccionPlegable from '@/Components/SeccionPlegable';
-import TextInput from '@/Components/TextInput';
 import { esSinRed } from '@/lib/conexion';
-import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
+import { formatCantidad, formatPesos, normalizarNumero, parseNumeroAR } from '@/lib/formato';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
@@ -71,13 +71,13 @@ export default function PanelAjuste({ id, total, ajuste, conHonorarios }) {
     useEffect(() => {
         setError(null);
         // Mientras no sea un número, no se consulta.
-        if (parseNumeroAR(valor.replace('%', '')) === null) return;
+        if (parseNumeroAR(valor) === null) return;
 
         const control = new AbortController();
         const espera = setTimeout(() => {
             axios
                 .get(route('presupuestos.ajuste.probar', id), {
-                    params: { tipo, sentido, valor },
+                    params: { tipo, sentido, valor: normalizarNumero(valor) },
                     signal: control.signal,
                 })
                 .then(({ data }) => setPrueba({ pedido, nuevo: data.nuevo }))
@@ -120,7 +120,7 @@ export default function PanelAjuste({ id, total, ajuste, conHonorarios }) {
 
         router.post(
             route('presupuestos.ajuste.aplicar', id),
-            { tipo, sentido, valor },
+            { tipo, sentido, valor: normalizarNumero(valor) },
             opciones,
         );
     };
@@ -150,7 +150,11 @@ export default function PanelAjuste({ id, total, ajuste, conHonorarios }) {
                     nombre="Cómo cambiarlo"
                     opciones={TIPOS}
                     valor={tipo}
-                    onElegir={setTipo}
+                    // Un porcentaje y un monto no admiten los mismos decimales.
+                    onElegir={(elegido) => {
+                        setTipo(elegido);
+                        setValor('');
+                    }}
                 />
                 <Opciones
                     nombre="Subir o bajar"
@@ -168,12 +172,12 @@ export default function PanelAjuste({ id, total, ajuste, conHonorarios }) {
                                 : `¿Cuántos pesos querés ${sentido}?`
                         }
                     />
-                    <TextInput
-                        id="ajuste"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={valor}
-                        onChange={(e) => setValor(e.target.value)}
+                    <CampoNumero
+                            id="ajuste"
+                            // Un porcentaje admite 4 decimales; un monto en pesos, 2.
+                            decimales={tipo === 'monto' ? 2 : 4}
+                            value={valor}
+                            onChange={setValor}
                         aria-describedby="ajuste-error"
                         className="mt-1 block w-full"
                     />

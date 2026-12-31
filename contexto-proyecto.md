@@ -96,7 +96,7 @@ Al crear se pregunta primero **"Con preciario"** o **"Cargar todo a mano"**, y d
 | --- | --- | --- |
 | Preciario y versión | Obligatorios | Null |
 | Ficha | `Pages/Presupuestos/Ver.jsx` | `Pages/Presupuestos/VerManual.jsx` |
-| Carga | Buscador e "ítem que no está en la lista" | Formulario de 4 campos |
+| Carga | Buscador e "ítem que no está en la lista" | Formulario de 4 campos, con precio por unidad o total |
 | Lista | Agrupada por rubro, orden por código | Numerada 1, 2, 3…, orden propio (Subir y Bajar) |
 | Cambiar precio, cambiar preciario, actualizar precios, revisar precio | Sí | No |
 | Documento, PDF y Excel | Rubros, incidencia, preciario y mes base | Tabla simple: N°, Descripción, Unidad, Cantidad, Precio unitario, Importe |
@@ -104,13 +104,24 @@ Al crear se pregunta primero **"Con preciario"** o **"Cargar todo a mano"**, y d
 
 Iguales en los dos: datos, vista previa, ajuste, honorarios, aprobación, emisor fijo, totales, PDF, Excel, compartir, avisos sin conexión y "Terminar presupuesto".
 
-**Cómo se guarda un ítem a mano** (`presupuesto_items`): `item_id`, `rubro_id` y `codigo` en null; `modo_precio` = `total_manual`; `total_manual` = el precio final escrito; `designacion`, `unidad` (texto libre, pasa por `NormalizadorUnidad`) y `cantidad`; el número sale de `orden`. **El precio por unidad no se guarda:** es total / cantidad a 2 decimales (`FichaPresupuesto::porUnidad`). En el editor sale del precio escrito (sin ajuste); en el documento, del importe final.
+**Cómo se guarda un ítem a mano** (`presupuesto_items`): `item_id`, `rubro_id` y `codigo` en null; `designacion`, `unidad` (texto libre, pasa por `NormalizadorUnidad`) y `cantidad`; el número sale de `orden`. El precio se escribe de una de dos formas, y la otra columna queda en null:
 
-- Los cuatro datos son obligatorios: cantidad mayor que 0 (hasta 4 decimales) y precio no negativo (hasta 2). `ItemManualRequest` y `problemaDe()` (`Editor/FormularioItemManual.jsx`) tienen los mismos mensajes.
+| Elección en pantalla | `modo_precio` | Se guarda | El total del ítem | El otro valor que se muestra |
+| --- | --- | --- | --- | --- |
+| "Precio por unidad" | `unitario_manual` | `precio_unitario_manual` | cantidad × unitario, a 2 decimales | "Total del ítem: $ X" |
+| "Precio total del ítem" | `total_manual` | `total_manual` | el escrito | "$ X por unidad" (total / cantidad, no se guarda) |
+
+- El total lo calcula **siempre** `CalculadoraPresupuesto`, nunca el navegador. Para verlo antes de agregar, el formulario pide `GET items/manual/cuenta` (no guarda nada; espera 300 ms). Sin conexión no se muestra.
+- El formulario elige primero la forma (dos botones) y la recuerda en `localStorage` (`cotiza-precio-manual`). Por defecto, "Precio total del ítem".
+- **Cambiar de forma** ("Cambiar a precio por unidad" / "Cambiar a precio total", en cada fila) manda solo `modo_precio` y **conserva el total del ítem**: el unitario pasa a ser total / cantidad, o el total pasa a ser cantidad × unitario (`EditorItems::actualizarManual`).
+- Para que la división no cambie el total, `precio_unitario_manual` es `decimal(24,10)`. En pantalla se ven 2 decimales y **un precio que no se tocó no se vuelve a mandar**. La migración que amplió la columna solo se revierte si ningún precio usa más de 4 decimales.
+- PDF, Excel y documento no cambian: cantidad, precio unitario e importe finales.
+
+- Los cuatro datos son obligatorios: cantidad mayor que 0 (hasta 4 decimales) y precio no negativo (hasta 2, por unidad o total). `ItemManualRequest` y `problemaDe()` (`Editor/FormularioItemManual.jsx`) tienen los mismos mensajes.
 - Rutas del dueño: `POST items/manual`, `PATCH items/{item}/manual` (solo lo que cambió), `PATCH items/{item}/posicion` (la posición de destino, así repetirlo no mueve dos veces) y `DELETE items/{item}`, compartida.
 - **Middleware `solo-modo:preciario|manual`:** las rutas de un modo rechazan presupuestos del otro (422 con el motivo; en formularios, mensaje flash). A otra persona le sigue dando 403. Una ruta nueva que dependa del modo lo necesita.
 - Con algo escrito que no se puede guardar, "Terminar presupuesto" lleva a esa fila.
-- La migración se puede revertir solo si no hay presupuestos a mano.
+- La migración del modo se puede revertir solo si no hay presupuestos a mano.
 
 ### Cálculo (`App\Presupuestos\CalculadoraPresupuesto`)
 
@@ -167,7 +178,7 @@ Del modo con preciario; el de a mano está en "Los dos modos". Los dos comparten
 - **Guardado automático** (`Editor/useGuardado.js`): la cantidad se guarda al salir del campo o tras **600 ms** sin escribir, de a un pedido por vez, con aviso "Guardando…" / "Guardado" / "No se pudo guardar, probá de nuevo".
 - Un ítem **sin precio o con precio 0** en el preciario entra en "Mi precio por unidad" con un aviso.
 - **Ítems libres:** el botón es "Agregar ítem que no está en la lista" (formulario en 3 pasos). Sin código (se muestran como "Agregado a mano"), con mi precio por unidad o precio total del ítem, obligatorio al crearlos. La designación, la unidad y el rubro no se editan después: se quita y se vuelve a cargar.
-- **Números:** se escriben `1.234,56` o `1234.56` (`parseNumeroAR` en JS, `App\Support\NumeroAR` en PHP, mismas reglas). Ojo: `1.500` es **mil quinientos**. Cantidad y precio unitario hasta 4 decimales, precio final hasta 2, nunca negativos.
+- **Números:** se escriben `1.234,56` o `1234.56` (`parseNumeroAR` en JS, `App\Support\NumeroAR` en PHP, mismas reglas). Ojo: `1.500` es **mil quinientos**. El servidor acepta cantidad y precio unitario hasta 4 decimales y precio total hasta 2, nunca negativos; en pantalla los precios se escriben con 2. Los campos son `CampoDinero` y `CampoNumero` (ver "Campos de dinero y de cantidad").
 
 ### Cambio de preciario y actualización de precios (`App\Presupuestos\CambiadorPreciario`)
 
@@ -401,7 +412,20 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 
 ### Importes y cantidades
 
-- Siempre con `resources/js/lib/formato.js`: `formatPesos(valor)`, `formatNumero(valor, decimales)`, `formatCantidad(valor)`, `formatDia(fecha)` y `parseNumeroAR(texto)`.
+- Siempre con `resources/js/lib/formato.js`: `formatPesos(valor)`, `formatNumero(valor, decimales)`, `formatCantidad(valor)`, `formatDia(fecha)`, `parseNumeroAR(texto)` y `normalizarNumero(texto)`.
+
+### Campos de dinero y de cantidad
+
+**Todo** importe, cantidad o porcentaje que se escribe va en `Components/CampoNumero.jsx` (hasta 4 decimales, o los que diga `decimales`) o `Components/CampoDinero.jsx` (2). No usar `<TextInput>` ni `type="number"` para números.
+
+- `value` es el texto que se ve y `onChange` recibe el texto, no el evento. Reglas en `alEscribir()` (`lib/formato.js`).
+- Los puntos de miles los pone el campo (`1.250.000,50`). **Un punto escrito es la coma decimal** (el teclado del iPhone puede no tener coma).
+- Una sola coma, no más decimales de los permitidos, sin letras ni negativos; un "," inicial queda "0,".
+- El cursor se queda donde estaba. Borrar sobre un punto de miles borra el dígito de al lado.
+- Al pegar, `1.234,56`, `1234,56` y `1234.56` dan lo mismo. Lo que no se entiende o tiene decimales de más se ignora.
+- Teclado: `inputMode="decimal"` y `enterKeyHint` ("done" salvo que se pase otro).
+- **Al enviar se usa `normalizarNumero()`** (`"1250000.50"`, sin miles). Con exactamente 3 decimales agrega un cero (`12.125` → `"12.1250"`), porque `parseNumeroAR` lee `12.125` como doce mil ciento veinticinco.
+- No hay runner de tests de JavaScript: `alEscribir()` se prueba a mano en el navegador.
 
 ## Accesibilidad para personas mayores
 
@@ -654,3 +678,4 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 16d | Avisos sin conexión, cierre de otras sesiones al cambiar la contraseña y totales juntos en el Excel | Hecha |
 | 16e | Evitar duplicados al reintentar sin conexión | Hecha |
 | 16f | Modo de presupuesto cargado a mano | Hecha |
+| 16g | Precio por unidad en el modo a mano y campos de dinero con miles | Hecha |

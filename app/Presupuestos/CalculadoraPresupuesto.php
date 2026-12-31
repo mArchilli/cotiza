@@ -86,7 +86,8 @@ class CalculadoraPresupuesto
         $presupuesto->refresh();
     }
 
-    private function importeBase(LineaCalculo $linea): string
+    /** El total de un ítem antes del ajuste. Es la única cuenta: nadie más la hace. */
+    public function importeBase(LineaCalculo $linea): string
     {
         if ($linea->modo === ModoPrecio::TotalManual) {
             return $this->redondear($linea->totalManual ?? '0');
@@ -94,8 +95,8 @@ class CalculadoraPresupuesto
 
         $unitario = $linea->modo === ModoPrecio::UnitarioManual ? $linea->unitarioManual : $linea->unitarioPreciario;
 
-        // Cantidad y unitario tienen hasta 4 decimales: con 8 el producto es exacto.
-        return $this->redondear(bcmul($linea->cantidad ?? '0', $unitario ?? '0', 8));
+        // Cantidad hasta 4 decimales y unitario hasta 10: con 14 el producto es exacto.
+        return $this->redondear(bcmul($linea->cantidad ?? '0', $unitario ?? '0', 14));
     }
 
     private function objetivo(string $subtotal, TipoAjuste $tipo, string $valor): string

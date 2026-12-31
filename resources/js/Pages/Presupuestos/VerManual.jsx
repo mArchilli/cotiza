@@ -47,6 +47,7 @@ export default function VerManual({ presupuesto, totales, rubros, unidades }) {
 
             <div className="mt-4">
                 <FormularioItemManual
+                    presupuestoId={presupuesto.id}
                     unidades={unidades}
                     onAgregar={(datos) =>
                         enviar(() =>
@@ -67,7 +68,7 @@ export default function VerManual({ presupuesto, totales, rubros, unidades }) {
                         Este presupuesto todavía no tiene ítems
                     </p>
                     <p className="mt-1 text-texto-600">
-                        Completá los cuatro campos de arriba y tocá “Agregar ítem”.
+                        Completá los campos de arriba y tocá “Agregar ítem”.
                     </p>
                 </div>
             ) : (
@@ -80,7 +81,7 @@ export default function VerManual({ presupuesto, totales, rubros, unidades }) {
                         <span>Nombre del ítem</span>
                         <span>Unidad</span>
                         <span className="text-right">Cantidad</span>
-                        <span className="text-right">Precio final</span>
+                        <span className="text-right">Precio</span>
                     </div>
                     <ol
                         aria-label="Ítems del presupuesto"

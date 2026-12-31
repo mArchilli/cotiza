@@ -121,3 +121,94 @@ export function hoyISO() {
 
     return `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
 }
+
+/*
+ * Los campos de dinero y cantidad (Components/CampoNumero.jsx) muestran el
+ * número con puntos de miles mientras se escribe y lo mandan normalizado.
+ */
+const conMiles = (entero) => entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+/**
+ * Qué queda en el campo después de una edición. `anterior` es lo que había,
+ * `nuevo` lo que dejó el navegador, `cursor` dónde quedó y `haciaAdelante` si
+ * se borró con "Suprimir". Devuelve { texto, cursor }.
+ *
+ * Los puntos de miles los pone el campo: un punto escrito es la coma decimal.
+ * Lo que no se puede (otra coma, letras, decimales de más) deja todo como estaba.
+ */
+export function alEscribir(anterior, nuevo, cursor, decimales, haciaAdelante = false) {
+    // Lo insertado termina en el cursor; lo que sigue ya estaba.
+    let cola = nuevo.length - cursor;
+    if (!anterior.endsWith(nuevo.slice(cursor))) cola = 0;
+
+    const tope = Math.min(cursor, anterior.length - cola);
+    let inicio = 0;
+    while (inicio < tope && anterior[inicio] === nuevo[inicio]) inicio++;
+
+    let insertado = nuevo.slice(inicio, nuevo.length - cola);
+    let antes = nuevo.slice(0, inicio);
+    let despues = nuevo.slice(nuevo.length - cola);
+    const borrado = anterior.slice(inicio, anterior.length - cola);
+    const igual = { texto: anterior, cursor: anterior.length - cola };
+
+    if (insertado.length === 1) {
+        if (!/[\d.,]/.test(insertado)) return igual;
+        if (insertado === '.') insertado = ',';
+    } else if (insertado) {
+        // Pegado: "1.234,56", "1234,56" y "1234.56" son lo mismo.
+        const pegado = parseNumeroAR(insertado);
+        if (pegado === null || pegado.startsWith('-')) return igual;
+        insertado = pegado.replace('.', ',');
+    } else if (borrado === '.') {
+        // Borrar solo un punto no haría nada: se va también el dígito de al lado.
+        if (haciaAdelante) despues = despues.slice(1);
+        else antes = antes.slice(0, -1);
+    }
+
+    const soloNumero = (texto) => texto.replace(/[^\d,]/g, '');
+    let limpio = soloNumero(antes + insertado + despues);
+    let lugar = soloNumero(antes + insertado).length;
+
+    const partes = limpio.split(',');
+    if (partes.length > 2 || (partes.length === 2 && decimales === 0)) return igual;
+
+    let [entero, decimal] = partes;
+
+    if (decimal !== undefined && decimal.length > decimales) {
+        // Pegar "12,5000" en un campo de 2 vale; "12,555" no se redondea solo.
+        if (/[^0]/.test(decimal.slice(decimales))) return igual;
+        decimal = decimal.slice(0, decimales);
+    }
+
+    const ceros = entero.length - entero.replace(/^0+(?=\d)/, '').length;
+    entero = entero.slice(ceros);
+    lugar -= Math.min(ceros, lugar);
+
+    if (entero === '' && decimal !== undefined) {
+        entero = '0';
+        if (lugar > 0) lugar++;
+    }
+
+    const texto = conMiles(entero) + (decimal === undefined ? '' : `,${decimal}`);
+
+    // El cursor queda después de la misma cantidad de dígitos que antes.
+    let posicion = 0;
+    for (let vistos = 0; posicion < texto.length && vistos < lugar; posicion++) {
+        if (texto[posicion] !== '.') vistos++;
+    }
+
+    return { texto, cursor: posicion };
+}
+
+/**
+ * Lo escrito, como viaja al servidor: "1.250.000,50" → "1250000.50". Si no se
+ * entiende, va como está para que el servidor lo rechace.
+ */
+export function normalizarNumero(texto) {
+    const numero = parseNumeroAR(texto);
+
+    if (numero === null) return texto;
+
+    // "12.125" el servidor lo leería como doce mil ciento veinticinco: "12.1250".
+    return /^-?[1-9]\d{0,2}\.\d{3}$/.test(numero) ? `${numero}0` : numero;
+}

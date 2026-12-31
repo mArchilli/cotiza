@@ -144,9 +144,9 @@ test('valida los cuatro campos, con mensajes en español', function (array $camb
     'cantidad negativa' => [['cantidad' => '-2'], 'cantidad', 'El campo cantidad no puede ser negativo.'],
     'cantidad con 5 decimales' => [['cantidad' => '1,00001'], 'cantidad', 'El campo cantidad admite hasta 4 decimales.'],
     'cantidad con letras' => [['cantidad' => 'dos'], 'cantidad', 'Escribí un número válido en cantidad, por ejemplo 1.234,56.'],
-    'sin precio' => [['total_manual' => ''], 'total_manual', 'Falta el precio final del ítem.'],
-    'precio negativo' => [['total_manual' => '-1'], 'total_manual', 'El campo precio final no puede ser negativo.'],
-    'precio con 3 decimales' => [['total_manual' => '1,005'], 'total_manual', 'El campo precio final admite hasta 2 decimales.'],
+    'sin precio' => [['total_manual' => ''], 'total_manual', 'Falta el precio total del ítem.'],
+    'precio negativo' => [['total_manual' => '-1'], 'total_manual', 'El campo precio total no puede ser negativo.'],
+    'precio con 3 decimales' => [['total_manual' => '1,005'], 'total_manual', 'El campo precio total admite hasta 2 decimales.'],
 ]);
 
 test('edita solo lo que cambió y recalcula', function () {

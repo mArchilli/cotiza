@@ -10,8 +10,12 @@ use App\Models\Item;
 use App\Models\Presupuesto;
 use App\Models\PresupuestoItem;
 use App\Presupuestos\BuscadorCatalogo;
+use App\Presupuestos\CalculadoraPresupuesto;
 use App\Presupuestos\EditorItems;
 use App\Presupuestos\FichaPresupuesto;
+use App\Presupuestos\LineaCalculo;
+use App\Rules\Numero;
+use App\Support\NumeroAR;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -51,10 +55,36 @@ class PresupuestoItemController extends Controller
         return $this->respuesta($presupuesto, ['fila' => $fila->id, 'existente' => false]);
     }
 
+    /** La cuenta que se ve mientras se escribe un ítem a mano. No guarda nada. */
+    public function cuentaManual(Request $request, Presupuesto $presupuesto, CalculadoraPresupuesto $calculadora): JsonResponse
+    {
+        Gate::authorize('update', $presupuesto);
+
+        foreach (['cantidad', 'precio'] as $campo) {
+            $request->merge([$campo => NumeroAR::parsear((string) $request->input($campo)) ?? $request->input($campo)]);
+        }
+
+        $unidad = $request->input('modo_precio') === ModoPrecio::UnitarioManual->value;
+        $datos = $request->validate([
+            'modo_precio' => ['required', Rule::in([ModoPrecio::UnitarioManual->value, ModoPrecio::TotalManual->value])],
+            'cantidad' => ['bail', 'required', new Numero(4, 9)],
+            'precio' => ['bail', 'required', $unidad ? new Numero(4, 12) : new Numero(2, 13)],
+        ]);
+
+        $total = $calculadora->importeBase(new LineaCalculo(
+            ModoPrecio::from($datos['modo_precio']),
+            $datos['cantidad'],
+            unitarioManual: $datos['precio'],
+            totalManual: $datos['precio'],
+        ));
+
+        return response()->json(['total' => $total, 'porUnidad' => FichaPresupuesto::porUnidad($total, $datos['cantidad'])]);
+    }
+
     public function agregarManual(ItemManualRequest $request, Presupuesto $presupuesto): JsonResponse
     {
         Gate::authorize('update', $presupuesto);
-        $fila = $this->editor->agregarLibre($presupuesto, $request->validated() + ['modo_precio' => ModoPrecio::TotalManual]);
+        $fila = $this->editor->agregarLibre($presupuesto, $request->validated());
 
         return $this->respuesta($presupuesto, ['fila' => $fila->id, 'existente' => false]);
     }
@@ -62,7 +92,7 @@ class PresupuestoItemController extends Controller
     public function actualizarManual(ItemManualRequest $request, Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse
     {
         Gate::authorize('update', $presupuesto);
-        $this->editor->actualizar($presupuesto, $item, $request->validated() + ['modo_precio' => ModoPrecio::TotalManual->value]);
+        $this->editor->actualizarManual($presupuesto, $item, $request->validated());
 
         return $this->respuesta($presupuesto);
     }

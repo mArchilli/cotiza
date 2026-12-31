@@ -1,10 +1,10 @@
+import CampoNumero from '@/Components/CampoNumero';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SeccionPlegable from '@/Components/SeccionPlegable';
-import TextInput from '@/Components/TextInput';
 import { esSinRed } from '@/lib/conexion';
-import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
+import { formatCantidad, formatPesos, normalizarNumero, parseNumeroAR } from '@/lib/formato';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
@@ -31,14 +31,14 @@ export default function PanelHonorarios({ id, totalObra, total, honorarios }) {
     useEffect(() => {
         setError(null);
         // Mientras no sea un número, no se consulta.
-        if (tipo === 'no' || parseNumeroAR(valor.replace('%', '')) === null)
+        if (tipo === 'no' || parseNumeroAR(valor) === null)
             return;
 
         const control = new AbortController();
         const espera = setTimeout(() => {
             axios
                 .get(route('presupuestos.honorarios.probar', id), {
-                    params: { tipo, valor },
+                    params: { tipo, valor: normalizarNumero(valor) },
                     signal: control.signal,
                 })
                 .then(({ data }) => setPrueba({ pedido, total: data.total }))
@@ -96,7 +96,7 @@ export default function PanelHonorarios({ id, totalObra, total, honorarios }) {
 
         router.post(
             route('presupuestos.honorarios.aplicar', id),
-            { tipo, valor },
+            { tipo, valor: normalizarNumero(valor) },
             opciones,
         );
     };
@@ -139,12 +139,12 @@ export default function PanelHonorarios({ id, totalObra, total, honorarios }) {
                                     : '¿Cuántos pesos?'
                             }
                         />
-                        <TextInput
+                        <CampoNumero
                             id="honorarios"
-                            inputMode="decimal"
-                            autoComplete="off"
+                            // Un porcentaje admite 4 decimales; un monto en pesos, 2.
+                            decimales={tipo === 'monto' ? 2 : 4}
                             value={valor}
-                            onChange={(e) => setValor(e.target.value)}
+                            onChange={setValor}
                             aria-describedby="honorarios-error"
                             className="mt-1 block w-full"
                         />

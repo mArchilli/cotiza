@@ -2,16 +2,18 @@
 
 namespace App\Http\Requests\Presupuestos;
 
+use App\Enums\ModoPrecio;
 use App\Rules\Numero;
 use App\Support\NormalizadorUnidad;
 use App\Support\NumeroAR;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /** Un ítem cargado a mano. Al editar solo viaja lo que cambió. */
 class ItemManualRequest extends FormRequest
 {
-    private const NUMEROS = ['cantidad', 'total_manual'];
+    private const NUMEROS = ['cantidad', 'precio_unitario_manual', 'total_manual'];
 
     protected function prepareForValidation(): void
     {
@@ -30,6 +32,11 @@ class ItemManualRequest extends FormRequest
             $datos['unidad'] = NormalizadorUnidad::normalizar($this->input('unidad'));
         }
 
+        // Sin decirlo, el precio es el total del ítem.
+        if ($this->isMethod('post') && ! $this->filled('modo_precio')) {
+            $datos['modo_precio'] = ModoPrecio::TotalManual->value;
+        }
+
         $this->merge($datos);
     }
 
@@ -44,11 +51,18 @@ class ItemManualRequest extends FormRequest
             }
         };
 
+        // Al crear va solo el precio de la forma elegida.
+        $precio = fn (ModoPrecio $modo) => $this->isMethod('post') && $this->input('modo_precio') !== $modo->value
+            ? ['exclude']
+            : $falta;
+
         return [
+            'modo_precio' => ['sometimes', Rule::in([ModoPrecio::UnitarioManual->value, ModoPrecio::TotalManual->value])],
+            'precio_unitario_manual' => [...$precio(ModoPrecio::UnitarioManual), new Numero(4, 12)],
             'designacion' => [...$falta, 'string', 'max:1000'],
             'unidad' => [...$falta, 'string', 'max:20'],
             'cantidad' => [...$falta, new Numero(4, 9), $mayorQueCero],
-            'total_manual' => [...$falta, new Numero(2, 13)],
+            'total_manual' => [...$precio(ModoPrecio::TotalManual), new Numero(2, 13)],
         ];
     }
 
@@ -58,12 +72,19 @@ class ItemManualRequest extends FormRequest
             'designacion.required' => 'Falta el nombre del ítem.',
             'unidad.required' => 'Falta la unidad. Por ejemplo: m2, u o gl.',
             'cantidad.required' => 'Falta la cantidad.',
-            'total_manual.required' => 'Falta el precio final del ítem.',
+            'modo_precio.in' => 'Elegí si es precio por unidad o precio total del ítem.',
+            'precio_unitario_manual.required' => 'Falta el precio por unidad.',
+            'total_manual.required' => 'Falta el precio total del ítem.',
         ];
     }
 
     public function attributes(): array
     {
-        return ['designacion' => 'nombre del ítem', 'total_manual' => 'precio final'];
+        return [
+            'designacion' => 'nombre del ítem',
+            'precio_unitario_manual' => 'precio por unidad',
+            'total_manual' => 'precio total',
+            'modo_precio' => 'forma de poner el precio',
+        ];
     }
 }

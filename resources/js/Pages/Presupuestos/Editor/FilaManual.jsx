@@ -1,39 +1,54 @@
 import AreaTexto from '@/Components/AreaTexto';
+import CampoDinero from '@/Components/CampoDinero';
+import CampoNumero from '@/Components/CampoNumero';
 import DangerButton from '@/Components/DangerButton';
 import InputError from '@/Components/InputError';
 import ModalConfirmacion from '@/Components/ModalConfirmacion';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import { esSinRed } from '@/lib/conexion';
-import { formatCantidad, formatNumero, formatPesos, parseNumeroAR } from '@/lib/formato';
+import {
+    formatCantidad,
+    formatNumero,
+    formatPesos,
+    normalizarNumero,
+    parseNumeroAR,
+} from '@/lib/formato';
 import axios from 'axios';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { problemaDe } from './FormularioItemManual';
+import { PRECIOS, problemaDe } from './FormularioItemManual';
 import { mensajeDe } from './useGuardado';
 
 const PAUSA_MS = 600;
 
 export const columnasManual =
-    'xl:grid xl:grid-cols-[3rem_minmax(0,1fr)_8rem_10rem_14rem] xl:items-start xl:gap-4';
+    'xl:grid xl:grid-cols-[3rem_minmax(0,1fr)_8rem_10rem_18rem] xl:items-start xl:gap-4';
 
-const NUMEROS = ['cantidad', 'total_manual'];
+const NUMEROS = ['cantidad', 'precio'];
 
 // La cantidad, sin ceros de más; el precio, siempre con sus dos decimales.
-const escrito = (campo, numero) =>
-    campo === 'cantidad' ? formatCantidad(numero) : formatNumero(numero, 2);
+const escrito = (campo, numero) => {
+    if (campo === 'cantidad') return formatCantidad(numero);
+
+    return numero === null ? '' : formatNumero(numero, 2);
+};
+
+/** El precio que escribió la persona: por unidad o total, según el ítem. */
+const precioDe = (item) =>
+    item.modo === 'unitario_manual' ? item.precioManual : item.totalManual;
 
 const textoDe = (item, campo) =>
     ({
         designacion: item.designacion,
         unidad: item.unidad ?? '',
         cantidad: escrito('cantidad', item.cantidad),
-        total_manual: escrito('total_manual', item.totalManual),
+        precio: escrito('precio', precioDe(item)),
     })[campo];
 
 const textosDe = (item) =>
     Object.fromEntries(
-        ['designacion', 'unidad', 'cantidad', 'total_manual'].map((campo) => [
+        ['designacion', 'unidad', 'cantidad', 'precio'].map((campo) => [
             campo,
             textoDe(item, campo),
         ]),
@@ -52,6 +67,10 @@ export default function FilaManual({
     const [textos, setTextos] = useState(() => textosDe(item));
     const [errores, setErrores] = useState({});
     const [quitando, setQuitando] = useState(false);
+    // Mientras pasa de un precio al otro no se puede escribir en él.
+    const [cambiando, setCambiando] = useState(false);
+    const unitario = item.modo === 'unitario_manual';
+    const otro = unitario ? 'total_manual' : 'unitario_manual';
     const [destello, setDestello] = useState(0);
     // Lo escrito que todavía no se guardó.
     const sucios = useRef(new Set());
@@ -77,16 +96,22 @@ export default function FilaManual({
         const mal = {};
 
         for (const campo of sucios.current) {
-            const problema = problemaDe(campo, actuales.current[campo]);
+            const texto = actuales.current[campo];
+            const problema = problemaDe(campo, texto, item.modo);
 
             if (problema) mal[campo] = problema;
-            else datos[campo] = actuales.current[campo];
+            else if (campo === 'precio') {
+                datos.modo_precio = item.modo;
+                datos[PRECIOS[item.modo].campo] = normalizarNumero(texto);
+            } else {
+                datos[campo] = NUMEROS.includes(campo) ? normalizarNumero(texto) : texto;
+            }
         }
 
         setErrores(mal);
         onInvalido(item.id, Object.keys(mal).length > 0);
 
-        const campos = Object.keys(datos);
+        const campos = [...sucios.current].filter((campo) => !mal[campo]);
 
         if (campos.length === 0) return;
 
@@ -99,13 +124,41 @@ export default function FilaManual({
         );
     }
 
+    // Se conserva el total: la cuenta la hace el servidor.
+    const cambiarPrecio = (modo) => {
+        guardar();
+
+        const mal = ['cantidad', 'precio'].some(
+            (campo) => problemaDe(campo, actuales.current[campo], item.modo),
+        );
+
+        // Con algo mal escrito no se convierte: primero hay que corregirlo.
+        if (mal) {
+            setErrores({
+                cantidad: problemaDe('cantidad', actuales.current.cantidad),
+                precio: problemaDe('precio', actuales.current.precio, item.modo),
+            });
+
+            return;
+        }
+
+        setCambiando(true);
+        enviar(() => axios.patch(url('presupuestos.items.manual.update'), { modo_precio: modo }))
+            .then(
+                () => setErrores({}),
+                (error) => fallo(error, () => cambiarPrecio(modo)),
+            )
+            .finally(() => setCambiando(false));
+    };
+
     const escribir = (campo, valor) => {
         actuales.current = { ...actuales.current, [campo]: valor };
         setTextos(actuales.current);
     };
 
-    const cambiar = (campo) => (e) => {
-        escribir(campo, e.target.value);
+    const cambiar = (campo) => (valor) => {
+        // Los campos de número avisan el texto; los de texto, el evento.
+        escribir(campo, NUMEROS.includes(campo) ? valor : valor.target.value);
         sucios.current.add(campo);
         clearTimeout(espera.current);
         espera.current = setTimeout(() => ultimoGuardar.current(), PAUSA_MS);
@@ -120,10 +173,18 @@ export default function FilaManual({
         const limpio = parseNumeroAR(actuales.current[campo]);
 
         // Con algo mal (tres decimales, por ejemplo) no se redondea: queda a la vista.
-        if (limpio !== null && !problemaDe(campo, actuales.current[campo])) {
+        if (limpio !== null && !problemaDe(campo, actuales.current[campo], item.modo)) {
             escribir(campo, escrito(campo, limpio));
         }
     };
+
+    // Al convertir el precio (o recalcularlo), el campo muestra el nuevo.
+    useEffect(() => {
+        if (sucios.current.has('precio')) return;
+        if (document.activeElement?.id === `precio-${item.id}`) return;
+
+        escribir('precio', textoDe(item, 'precio'));
+    }, [item.modo, item.precioManual, item.totalManual]);
 
     // El nombre se ve entero, también con la letra grande.
     useLayoutEffect(() => {
@@ -165,7 +226,7 @@ export default function FilaManual({
 
         const campo =
             Object.keys(errores).find((c) => c in actuales.current) ??
-            (enfocar.campo === 'cantidad' ? 'cantidad' : 'total_manual');
+            (enfocar.campo === 'cantidad' ? 'cantidad' : 'precio');
         document.getElementById(`${campo}-${item.id}`)?.focus({ preventScroll: true });
         fila.current?.scrollIntoView({
             block: 'center',
@@ -194,14 +255,16 @@ export default function FilaManual({
         );
     };
 
-    const campo = (nombre, etiqueta, props) => {
-        const Control = nombre === 'designacion' ? AreaTexto : TextInput;
+    const CONTROLES = { designacion: AreaTexto, cantidad: CampoNumero, precio: CampoDinero };
+
+    const campo = (nombre, etiqueta, { visible = false, ...props }) => {
+        const Control = CONTROLES[nombre] ?? TextInput;
 
         return (
             <div className="min-w-0">
                 <label
                     htmlFor={`${nombre}-${item.id}`}
-                    className="mb-1 block text-base font-bold xl:sr-only"
+                    className={`mb-1 block text-base font-bold ${visible ? '' : 'xl:sr-only'}`}
                 >
                     {etiqueta}
                 </label>
@@ -214,6 +277,7 @@ export default function FilaManual({
                     value={textos[nombre]}
                     onChange={cambiar(nombre)}
                     onBlur={salir(nombre)}
+                    enterKeyHint="done"
                     onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())}
                 />
                 <InputError message={errores[nombre]} className="mt-1" />
@@ -257,25 +321,39 @@ export default function FilaManual({
                         className: 'block h-14 w-full !text-xl',
                     })}
                     {campo('cantidad', 'Cantidad', {
-                        inputMode: 'decimal',
                         className: 'block h-14 w-full text-right !text-xl font-bold tabular-nums',
                     })}
                 </div>
                 <div className="min-w-0">
-                    {campo('total_manual', 'Precio final', {
-                        inputMode: 'decimal',
+                    {campo('precio', unitario ? 'Escribiste: precio por unidad' : 'Escribiste: precio total', {
+                        visible: true,
+                        disabled: cambiando,
                         className: 'block h-14 w-full text-right !text-2xl font-bold tabular-nums text-acento-700 xl:!text-xl',
                     })}
-                    {item.precioUnidad !== null && (
-                        <p className="mt-1 break-words text-right text-xs tabular-nums text-texto-600">
-                            {formatPesos(item.precioUnidad)} por unidad
+                    {/* El otro valor, calculado. */}
+                    {unitario ? (
+                        <p className="mt-1 break-words text-right font-bold tabular-nums">
+                            Total del ítem: {formatPesos(item.importeBase)}
                         </p>
+                    ) : (
+                        item.precioUnidad !== null && (
+                            <p className="mt-1 break-words text-right tabular-nums text-texto-700">
+                                {formatPesos(item.precioUnidad)} por unidad
+                            </p>
+                        )
                     )}
                     {item.importe !== item.importeBase && (
                         <p className="break-words text-right text-sm font-bold tabular-nums">
                             Con el ajuste: {formatPesos(item.importe)}
                         </p>
                     )}
+                    <SecondaryButton
+                        disabled={cambiando}
+                        onClick={() => cambiarPrecio(otro)}
+                        className="mt-2 !w-full !px-2"
+                    >
+                        {unitario ? 'Cambiar a precio total' : 'Cambiar a precio por unidad'}
+                    </SecondaryButton>
                 </div>
             </div>
 

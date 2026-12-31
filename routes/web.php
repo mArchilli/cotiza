@@ -104,6 +104,7 @@ Route::middleware('auth')->controller(PresupuestoItemController::class)->prefix(
 
     // Cargados a mano. La posición es el destino: repetirlo deja todo igual.
     Route::middleware('solo-modo:manual')->group(function () {
+        Route::get('items/manual/cuenta', 'cuentaManual')->name('items.manual.cuenta');
         Route::post('items/manual', 'agregarManual')->middleware('envio-unico')->name('items.manual');
         Route::patch('items/{item}/manual', 'actualizarManual')->name('items.manual.update');
         Route::patch('items/{item}/posicion', 'mover')->name('items.posicion');

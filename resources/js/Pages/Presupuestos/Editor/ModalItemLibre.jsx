@@ -1,4 +1,6 @@
 import AreaTexto from '@/Components/AreaTexto';
+import CampoDinero from '@/Components/CampoDinero';
+import CampoNumero from '@/Components/CampoNumero';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import Modal from '@/Components/Modal';
@@ -7,6 +9,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import Select from '@/Components/Select';
 import TextInput from '@/Components/TextInput';
 import { SIN_GUARDAR } from '@/lib/conexion';
+import { normalizarNumero } from '@/lib/formato';
 import { useState } from 'react';
 import { MODOS } from '../modos';
 import { mensajeDe } from './useGuardado';
@@ -60,7 +63,11 @@ export default function ModalItemLibre({
         setEnviando(true);
 
         try {
-            await onAgregar(datos);
+            await onAgregar({
+                ...datos,
+                cantidad: normalizarNumero(datos.cantidad),
+                [precio]: normalizarNumero(datos[precio]),
+            });
             setDatos(vacio);
             setPaso(0);
             onClose();
@@ -125,7 +132,12 @@ export default function ModalItemLibre({
                 {paso === 1 && (
                     <>
                         {campo('cantidad', 'Cantidad', (props) => (
-                            <TextInput {...props} inputMode="decimal" autoFocus />
+                            <CampoNumero
+                                {...props}
+                                onChange={(texto) => setDatos({ ...datos, cantidad: texto })}
+                                enterKeyHint="next"
+                                autoFocus
+                            />
                         ))}
                         {campo('rubro_id', 'Rubro (si no sabés, dejá “Otros”)', (props) => (
                             <Select {...props}>
@@ -164,7 +176,10 @@ export default function ModalItemLibre({
                             ))}
                         </fieldset>
                         {campo(precio, `${MODOS[datos.modo_precio]}, en pesos`, (props) => (
-                            <TextInput {...props} inputMode="decimal" />
+                            <CampoDinero
+                                {...props}
+                                onChange={(texto) => setDatos({ ...datos, [precio]: texto })}
+                            />
                         ))}
                     </>
                 )}

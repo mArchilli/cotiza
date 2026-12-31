@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ModoPrecio;
 use Database\Factories\PresupuestoItemFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,13 +31,30 @@ class PresupuestoItem extends Model
             'cantidad' => 'decimal:4',
             'modo_precio' => ModoPrecio::class,
             'precio_unitario_preciario' => 'decimal:4',
-            'precio_unitario_manual' => 'decimal:4',
             'total_manual' => 'decimal:2',
             'importe_base' => 'decimal:2',
             'importe_final' => 'decimal:2',
             'orden' => 'integer',
             'revisar_precio' => 'boolean',
         ];
+    }
+
+    /**
+     * Se guarda con 10 decimales (ver la conversión desde el precio total) y se
+     * lee con 4, o con los que tenga de verdad.
+     */
+    protected function precioUnitarioManual(): Attribute
+    {
+        return Attribute::get(function (mixed $valor) {
+            if ($valor === null) {
+                return null;
+            }
+
+            // SQLite (los tests) devuelve float; MySQL, el texto exacto.
+            $texto = is_string($valor) ? bcadd($valor, '0', 10) : sprintf('%.10F', $valor);
+
+            return preg_replace('/(\.\d{4}\d*?)0+$/', '$1', $texto);
+        });
     }
 
     /** El unitario que se usa: el propio si lo tiene cargado así, si no el del preciario. */

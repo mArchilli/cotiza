@@ -18,6 +18,9 @@ class EditorItems
     /** Más que esto en una sola fila es un error de tipeo, y no entraría en la base. */
     private const IMPORTE_MAXIMO = '10000000000000';
 
+    /** Los mismos 12 enteros que se aceptan al escribirlo. */
+    private const UNITARIO_MAXIMO = '1000000000000';
+
     public function __construct(private CalculadoraPresupuesto $calculadora) {}
 
     /**
@@ -75,6 +78,44 @@ class EditorItems
         });
     }
 
+    /**
+     * Un ítem cargado a mano. Si cambia entre precio por unidad y precio total
+     * sin un precio nuevo, conserva el total.
+     */
+    public function actualizarManual(Presupuesto $presupuesto, PresupuestoItem $fila, array $datos): void
+    {
+        $this->cambiar($presupuesto, function () use ($fila, $datos) {
+            $fila->refresh();
+            $antes = $fila->modo_precio;
+            $total = $this->calculadora->importeBase(LineaCalculo::de($fila));
+
+            $fila->fill($datos);
+            $modo = $fila->modo_precio;
+            [$propio, $otro] = $modo === ModoPrecio::UnitarioManual
+                ? ['precio_unitario_manual', 'total_manual']
+                : ['total_manual', 'precio_unitario_manual'];
+
+            if ($modo !== $antes && ! array_key_exists($propio, $datos)) {
+                $fila->{$propio} = $modo === ModoPrecio::TotalManual ? $total : $this->porUnidad($total, $fila->cantidad);
+            }
+
+            $fila->{$otro} = null;
+            $fila->save();
+        });
+    }
+
+    /** total / cantidad a 10 decimales, la mitad hacia arriba. */
+    private function porUnidad(string $total, string $cantidad): string
+    {
+        $unitario = bcadd(bcdiv($total, $cantidad, 12), '0.00000000005', 10);
+
+        if (bccomp($unitario, self::UNITARIO_MAXIMO, 10) >= 0) {
+            throw ValidationException::withMessages(['modo_precio' => 'El precio por unidad da un número demasiado grande.']);
+        }
+
+        return $unitario;
+    }
+
     /** Cambiar solo la cantidad no cuenta como haber revisado el precio. */
     private function tocaElPrecio(PresupuestoItem $fila, ModoPrecio $modo, array $datos): bool
     {
@@ -89,7 +130,7 @@ class EditorItems
 
             [$antes, $ahora] = [$fila->{$campo}, $datos[$campo]];
 
-            if ($antes === null || $ahora === null ? $antes !== $ahora : bccomp($antes, $ahora, 4) !== 0) {
+            if ($antes === null || $ahora === null ? $antes !== $ahora : bccomp($antes, $ahora, 10) !== 0) {
                 return true;
             }
         }

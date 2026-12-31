@@ -1,27 +1,30 @@
+import CampoDinero from '@/Components/CampoDinero';
 import InputError from '@/Components/InputError';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
-import TextInput from '@/Components/TextInput';
 import { SIN_GUARDAR } from '@/lib/conexion';
-import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
+import { formatNumero, formatPesos, normalizarNumero, parseNumeroAR } from '@/lib/formato';
 import { useState } from 'react';
 import { MODOS } from '../modos';
 import { problema } from './numeros';
 import { mensajeDe } from './useGuardado';
 
-// Lo que se escribe en cada forma: nombre que espera el servidor y decimales.
+// Lo que se escribe en cada forma: el nombre que espera el servidor.
 const CAMPOS = {
-    unitario_manual: ['precio_unitario_manual', 'precioManual', 4],
-    total_manual: ['total_manual', 'totalManual', 2],
+    unitario_manual: 'precio_unitario_manual',
+    total_manual: 'total_manual',
 };
+
+const escrito = (numero) => (numero === null ? '' : formatNumero(numero, 2));
 
 function Formulario({ item, onGuardar, onClose }) {
     const [modo, setModo] = useState(item.modo);
-    const [valores, setValores] = useState({
-        unitario_manual: formatCantidad(item.precioManual),
-        total_manual: formatCantidad(item.totalManual),
-    });
+    const [iniciales] = useState(() => ({
+        unitario_manual: escrito(item.precioManual),
+        total_manual: escrito(item.totalManual),
+    }));
+    const [valores, setValores] = useState(iniciales);
     const [error, setError] = useState(null);
     const [guardando, setGuardando] = useState(false);
 
@@ -42,20 +45,22 @@ function Formulario({ item, onGuardar, onClose }) {
 
     const listo = async (e) => {
         e.preventDefault();
-        const [campo, , decimales] = CAMPOS[modo] ?? [];
+        const campo = CAMPOS[modo];
         const texto = campo ? valores[modo] : '';
         const mal =
             campo &&
             (texto.trim() === ''
                 ? 'Falta el precio. Escribilo y tocá “Listo”.'
-                : problema(texto, decimales));
+                : problema(texto, 2));
 
         if (mal) return setError(mal);
 
         setGuardando(true);
 
         try {
-            await onGuardar({ modo_precio: modo, ...(campo && { [campo]: texto }) });
+            // Sin tocarlo no se manda: se ve redondeado y el guardado puede tener más decimales.
+            const cambio = campo && texto !== iniciales[modo];
+            await onGuardar({ modo_precio: modo, ...(cambio && { [campo]: normalizarNumero(texto) }) });
             onClose();
         } catch (fallo) {
             setError(mensajeDe(fallo));
@@ -107,21 +112,19 @@ function Formulario({ item, onGuardar, onClose }) {
                             </label>
                             {elegido && CAMPOS[clave] && (
                                 <div className="px-4 pb-4">
-                                    <TextInput
-                                        inputMode="decimal"
-                                        autoComplete="off"
+                                    <CampoDinero
                                         aria-label={MODOS[clave]}
                                         aria-invalid={!!error}
                                         placeholder="Escribí el precio en pesos"
                                         value={valores[clave]}
-                                        onChange={(e) => {
-                                            setValores({ ...valores, [clave]: e.target.value });
+                                        onChange={(texto) => {
+                                            setValores({ ...valores, [clave]: texto });
                                             setError(null);
                                         }}
                                         onBlur={() => {
                                             const numero = parseNumeroAR(valores[clave]);
                                             if (numero !== null && !numero.startsWith('-')) {
-                                                setValores({ ...valores, [clave]: formatCantidad(numero) });
+                                                setValores({ ...valores, [clave]: formatNumero(numero, 2) });
                                             }
                                         }}
                                         className="block h-14 w-full text-right !text-2xl tabular-nums"

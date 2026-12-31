@@ -3,9 +3,9 @@ import InputError from '@/Components/InputError';
 import ModalConfirmacion from '@/Components/ModalConfirmacion';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
-import TextInput from '@/Components/TextInput';
+import CampoNumero from '@/Components/CampoNumero';
 import { esSinRed } from '@/lib/conexion';
-import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
+import { formatCantidad, formatPesos, normalizarNumero, parseNumeroAR } from '@/lib/formato';
 import axios from 'axios';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
@@ -70,7 +70,7 @@ export default function FilaItem({
         sucio.current = false;
         parchear({
             modo_precio: actual.current.modo,
-            cantidad: texto.current,
+            cantidad: normalizarNumero(texto.current),
         }).catch((error) => {
             sucio.current = true;
             fallo(error, () => ultimoGuardar.current());
@@ -212,15 +212,13 @@ export default function FilaItem({
                         {item.modo === 'total_manual' && ' (si querés)'}
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
-                        <TextInput
+                        <CampoNumero
                             ref={cantidad}
                             id={`cantidad-${item.id}`}
-                            inputMode="decimal"
-                            autoComplete="off"
                             aria-label={`Cantidad de ${nombre}`}
                             aria-invalid={!!errores.cantidad}
                             value={cantidadTexto}
-                            onChange={(e) => cambiar(e.target.value)}
+                            onChange={cambiar}
                             onBlur={salir}
                             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
                             className="h-14 w-0 min-w-24 flex-1 text-right !text-2xl font-bold tabular-nums"
@@ -295,7 +293,7 @@ export default function FilaItem({
                     parchear({
                         ...datos,
                         // La cantidad escrita viaja junta, si se entiende.
-                        ...(!problema(texto.current, 4) && { cantidad: texto.current }),
+                        ...(!problema(texto.current, 4) && { cantidad: normalizarNumero(texto.current) }),
                     })
                 }
             />

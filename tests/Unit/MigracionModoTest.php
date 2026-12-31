@@ -34,3 +34,13 @@ test('con presupuestos a mano no se vuelve atrás', function () {
     // Al terminar, la base de prueba se desarma volviendo atrás todo.
     Presupuesto::query()->forceDelete();
 });
+
+test('con precios por unidad de más de 4 decimales no se achica la columna', function () {
+    $migracion = require database_path('migrations/2026_12_31_170941_ampliar_decimales_de_precio_unitario_manual.php');
+    PresupuestoItem::factory()->create(['precio_unitario_manual' => '33.3333333333']);
+
+    expect(fn () => $migracion->down())->toThrow(RuntimeException::class);
+
+    // Al terminar, la base de prueba se desarma volviendo atrás todo.
+    PresupuestoItem::query()->delete();
+});
