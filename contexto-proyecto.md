@@ -48,6 +48,26 @@ f. Cada presupuesto **guarda los precios del momento**: si se actualiza el preci
 g. El superadmin sube Excel o CSV con precios nuevos. Antes de confirmar ve una **vista previa de cambios**: ítems nuevos, quitados, precios que cambian y códigos repetidos.
 h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se guarda historial.
 
+## Modelo de datos del catálogo
+
+| Tabla | Modelo | Qué guarda |
+| --- | --- | --- |
+| `preciarios` | `Preciario` | `nombre`, `slug` único (`obra`, `fondo-compensador`), `descripcion`, `orden`, `activo` |
+| `preciario_versiones` | `PreciarioVersion` | Una por cada carga: `preciario_id`, `mes_base`, `estado`, `nombre_archivo`, `cargada_por`, `confirmada_at`, `notas` |
+| `rubros` | `Rubro` | `numero` único, `nombre`, `orden` |
+| `items` | `Item` | `rubro_id`, `codigo` único, `clave_orden`, `tipo`, `designacion`, `unidad`, `subgrupo`, `orden` (posición en el Excel) |
+| `item_precios` | `ItemPrecio` | `preciario_version_id`, `item_id`, `precio_unitario` decimal(18,4); único por versión e ítem |
+
+- **Catálogo compartido:** `rubros` e `items` son los mismos para todos los preciarios. **Lo que cambia por preciario y versión es el precio** (`item_precios`). Un ítem sin fila de precio en una versión no existe en ese preciario.
+- **Tipos de ítem** (`App\Enums\TipoItem`): `titulo` es un encabezado con código y sin precio ni unidad (ej. `12.1 DESAGÜES CLOACALES`); `partida` es la línea que se cotiza. `subgrupo` guarda los títulos sin código (ej. "GRIFERIAS").
+- **Estados de versión** (`App\Enums\EstadoVersion`): `borrador`, `vigente`, `archivada`.
+- **Una sola vigente por preciario.** Se cambia solo con `$version->marcarVigente()` (transacción que archiva la anterior y completa `confirmada_at`). La base lo refuerza con un índice único sobre la columna virtual `vigente_de`.
+- **Precio vigente:** `$preciario->precioVigente($item)` devuelve un string decimal o `null`. La versión: `$preciario->versionVigente`.
+- `mes_base` se guarda siempre como día 1 del mes.
+- **`clave_orden`:** se calcula al guardar desde el código (`1.4.3` → `0001.0004.0003`); para listar en orden, `Item::ordenados()`. `insert()` y `upsert()` no disparan los eventos del modelo: ahí hay que completar la columna con `Item::claveOrden()` y la unidad con el normalizador.
+- **Unidades:** `App\Support\NormalizadorUnidad::normalizar()` (recorta, pasa a minúsculas y unifica `n°`/`no`/`n º` → `nº`, `m²` → `m2`, `m³` → `m3`, `día` → `dia`). Una unidad desconocida se guarda igual. `Item` la aplica solo al asignar `unidad`.
+- **Nada de floats para importes:** `decimal` en la base, strings en PHP y `bcmath` para operar y comparar. MySQL redondea sin avisar lo que pase de 4 decimales. En los tests (SQLite) los decimales son de punto flotante: la precisión de importes muy grandes solo se garantiza en MySQL.
+
 ## Datos de los preciarios (mes base septiembre 2026)
 
 - Columnas: `RUBRO | ITEM | DESIGNACION | Unid. | Cant. | Precio Unitario | Precio Item | Precio Rubro | % incidencia`.
@@ -127,6 +147,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`) y `CerrarSesionSiInactivo`
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
+- Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
 - Traducciones: `lang/es/` y `lang/es.json`
 - Textos de pantalla: escritos directo en español en `resources/js/`
 - Componentes de interfaz: `resources/js/Components/`; layouts en `resources/js/Layouts/`
@@ -136,9 +157,9 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 
 | # | Fase | Estado |
 | --- | --- | --- |
-| 1 | Base | En curso |
+| 1 | Base | Hecha |
 | 2 | Diseño y login | Hecha |
-| 3 | Catálogo | Pendiente |
+| 3 | Catálogo | Hecha |
 | 4 | Importador | Pendiente |
 | 5 | Pantalla de carga con vista previa | Pendiente |
 | 6 | Carga inicial | Pendiente |
