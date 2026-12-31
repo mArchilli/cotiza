@@ -10,6 +10,7 @@ import { formatPesos } from '@/lib/formato';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AvisoAprobado from './AvisoAprobado';
+import Exportar from './Exportar';
 import PanelAjuste from './PanelAjuste';
 
 export default function VistaPrevia({ presupuesto, documento, ajuste }) {
@@ -56,7 +57,7 @@ export default function VistaPrevia({ presupuesto, documento, ajuste }) {
                 </p>
             )}
 
-            {/* Fase 13: en los aprobados, acá van "Compartir PDF" y "Descargar Excel". */}
+            {aprobado && <Exportar presupuesto={presupuesto} />}
 
             <DocumentoPresupuesto documento={documento} />
 

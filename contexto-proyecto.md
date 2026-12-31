@@ -170,6 +170,34 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 - El superadmin no abre los de los contratistas: en la ficha de cada uno solo ve **la cantidad**.
 - Un contratista desactivado conserva sus presupuestos.
 
+### PDF, Excel y compartir (`app/Exportacion/`)
+
+- **Una sola fuente:** pantalla, PDF y Excel salen de `DocumentoPresupuesto`. Ningún formato recalcula nada. El PHP escribe los importes con `App\Support\Formato` (mismas reglas que `formato.js`).
+- `GET presupuestos/{id}/pdf` (inline; `?descargar=1` lo baja) y `GET presupuestos/{id}/excel`. Solo el dueño y solo aprobados (permiso `exportar`): en borrador responde **409** con el motivo.
+- Nombre: "Presupuesto P-0001 - <escuela>.pdf" o ".xlsx" (`NombreArchivo` saca los caracteres que rompen nombres de archivo).
+- Los límites se suben solo en esas rutas (512 MB y 120 s). Con 300 ítems, en local: PDF 2 s y 130 MB de pico; Excel 1,5 s.
+
+**PDF** (`PdfPresupuesto`, `resources/views/pdf/`): `barryvdh/laravel-dompdf`, PHP puro. A4, DejaVu Sans, encabezado de tabla repetido y "Hoja X de Y" (se escribe sobre el lienzo, sin PHP dentro de la plantilla).
+
+- DomPDF no entiende flexbox ni variables de CSS: solo tablas y CSS simple.
+- Para que el título de un rubro o su subtotal no queden solos en una hoja, van en una tabla anidada con su primer o último ítem. Esa tabla necesita una primera fila vacía que fije los anchos.
+- La plantilla y `DocumentoPresupuesto.jsx` son independientes: un cambio de contenido va en los dos (y en `ExcelPresupuesto`).
+
+**Colores del PDF y el Excel:** `scripts/paleta-pdf.js` los lee de `tailwind.config.js` y escribe `resources/pdf/paleta.json`. Corre dentro de `npm run build`; el JSON **se commitea** (el servidor no necesita Node). Un color nuevo se agrega en el script.
+
+**Excel** (`ExcelPresupuesto`, PhpSpreadsheet): hoja "Presupuesto", encabezado de tabla fijo, impresión A4 con el encabezado repetido.
+
+- **Importes, subtotales y total van como valores, no como fórmulas.** Con ajuste, el unitario mostrado es importe / cantidad redondeado: una fórmula daría centavos distintos del documento aprobado. Coincide al centavo con el PDF.
+- Todo el texto se escribe como texto: una designación que empiece con "=" no es una fórmula.
+- Al pie: "Importes según presupuesto aprobado el <fecha>".
+
+**Compartir** (`Pages/Presupuestos/Exportar.jsx`, en la ficha y la vista previa de un aprobado):
+
+- El PDF se baja **apenas se abre la pantalla** y queda como `File` ("Preparando el PDF…"), para llamar a `navigator.share` dentro del mismo toque (lo exige Safari en iPhone).
+- Cancelar el menú no muestra error. Si el menú no se abre, se sugiere "Descargar PDF".
+- Si no se pueden compartir archivos (Firefox, navegadores viejos o página sin HTTPS), el botón principal es "Descargar PDF". Si falla la preparación, "Probar de nuevo".
+- **Compartir archivos necesita HTTPS.** En local, desde el celular por la IP de la PC, no funciona; en Hostinger sí. En la PC, `localhost` cuenta como seguro.
+
 ## Datos de los preciarios (mes base septiembre 2026)
 
 - Columnas: `RUBRO | ITEM | DESIGNACION | Unid. | Cant. | Precio Unitario | Precio Item | Precio Rubro | % incidencia`.
@@ -354,6 +382,7 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 - Scheduler: hace falta un cron en el hosting, `* * * * * php /ruta/al/proyecto/artisan schedule:run`.
 - PHP tiene que aceptar subidas de al menos 10 MB (`upload_max_filesize` y `post_max_size`).
 - Los assets se compilan en local (`npm run build`).
+- **DomPDF** necesita las extensiones `dom`, `mbstring` y `gd` de PHP: **verificarlas en Hostinger**. Además escribe en `storage/fonts/` (lo crea solo; `storage` tiene que ser escribible).
 
 ## Forma de trabajo
 
@@ -403,6 +432,6 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 | 10 | Switch de preciario | Hecha |
 | 11 | Celular y personas mayores, con Terminar presupuesto | Hecha |
 | 12 | Vista previa, ajuste del total y aprobación | Hecha |
-| 13 | PDF, compartir y Excel | Pendiente |
+| 13 | PDF, compartir y Excel | Hecha |
 | 14 | Simplificación visual y de uso | Pendiente |
 | 15 | Deploy | Pendiente |

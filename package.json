@@ -2,7 +2,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "node scripts/paleta-pdf.js && vite build",
         "dev": "vite"
     },
     "devDependencies": {

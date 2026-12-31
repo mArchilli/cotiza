@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Exportacion;
+
+use App\Support\Formato;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+/**
+ * El DocumentoPresupuesto en Excel. Los importes van como valores y no como
+ * fórmulas: con ajuste, el unitario mostrado está redondeado y cantidad ×
+ * unitario podría dar centavos distintos de lo aprobado.
+ */
+class ExcelPresupuesto
+{
+    private const MONEDA = '"$" #,##0.00';
+
+    private const COLUMNAS = [
+        'A' => ['Código', 11],
+        'B' => ['Designación', 55],
+        'C' => ['Unidad', 9],
+        'D' => ['Cantidad', 12],
+        'E' => ['Precio unitario', 19],
+        'F' => ['Importe', 22],
+    ];
+
+    private Worksheet $hoja;
+
+    private int $fila = 1;
+
+    /** @var array<string, string> nombre => "AARRGGBB" */
+    private array $colores;
+
+    /** @param  array<string, mixed>  $documento  lo que arma DocumentoPresupuesto */
+    public function generar(array $documento, string $aprobadoEl): string
+    {
+        $this->colores = array_map(fn (string $color) => 'FF'.ltrim($color, '#'), Paleta::colores());
+        $this->fila = 1;
+
+        $libro = new Spreadsheet;
+        $libro->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
+        $libro->getDefaultStyle()->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
+        $this->hoja = $libro->getActiveSheet()->setTitle('Presupuesto');
+
+        foreach (self::COLUMNAS as $letra => [, $ancho]) {
+            $this->hoja->getColumnDimension($letra)->setWidth($ancho);
+        }
+
+        $this->encabezado($documento);
+        $filaTitulos = $this->titulos();
+        array_map($this->rubro(...), $documento['rubros']);
+        $this->pie($documento, $aprobadoEl);
+        $this->impresion($filaTitulos);
+
+        ob_start();
+        (new Xlsx($libro))->save('php://output');
+        $libro->disconnectWorksheets();
+
+        return ob_get_clean();
+    }
+
+    private function encabezado(array $documento): void
+    {
+        $this->texto('A', 'Presupuesto '.$documento['etiqueta']);
+        $this->hoja->getStyle("A{$this->fila}")->getFont()->setBold(true)->setSize(16)->getColor()->setARGB($this->colores['marca']);
+        $this->fila += 2;
+
+        $datos = [
+            'Armado por' => implode(' - ', array_filter($documento['autor'])),
+            'Escuela' => $documento['escuela'],
+            'Localidad' => $documento['localidad'],
+            'Fecha' => Formato::dia($documento['fecha']),
+            'Preciario' => $documento['preciario'],
+            'Mes base' => Formato::mes($documento['mesBase']),
+        ];
+
+        foreach ($datos as $nombre => $valor) {
+            $this->texto('A', $nombre);
+            $this->texto('B', (string) $valor);
+            $this->unir("B{$this->fila}:F{$this->fila}", (string) $valor, 100);
+            $this->hoja->getStyle("B{$this->fila}")->getFont()->setBold(true);
+            $this->fila++;
+        }
+
+        $this->fila++;
+    }
+
+    private function titulos(): int
+    {
+        foreach (self::COLUMNAS as $letra => [$titulo]) {
+            $this->texto($letra, $titulo);
+        }
+
+        $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
+        $estilo->getFont()->setBold(true);
+        $estilo->getBorders()->getBottom()->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setARGB($this->colores['borde']);
+        $this->hoja->getStyle("D{$this->fila}:F{$this->fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        // Queda fijo al desplazarse.
+        $this->hoja->freezePane('A'.($this->fila + 1));
+
+        return $this->fila++;
+    }
+
+    private function rubro(array $rubro): void
+    {
+        $nombre = ($rubro['numero'] === null ? '' : $rubro['numero'].' · ').$rubro['nombre'];
+        $this->texto('A', $nombre);
+        $this->unir("A{$this->fila}:F{$this->fila}", $nombre, 100);
+        $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
+        $estilo->getFont()->setBold(true);
+        $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($this->colores['fondoRubro']);
+        $this->fila++;
+
+        foreach ($rubro['items'] as $item) {
+            $this->texto('A', (string) $item['codigo']);
+            $this->texto('B', $item['designacion']);
+            $this->texto('C', (string) $item['unidad']);
+            $this->cantidad('D', $item['cantidad']);
+            $this->importe('E', $item['precioUnitario']);
+            $this->importe('F', $item['importe']);
+            $this->hoja->getStyle("B{$this->fila}")->getAlignment()->setWrapText(true);
+            $this->linea('bordeSuave');
+            $this->fila++;
+        }
+
+        $this->texto('B', 'Subtotal del rubro');
+        $this->texto('D', 'Incidencia');
+        $this->numero('E', bcdiv($rubro['incidencia'], '100', 4), '0.00%');
+        $this->importe('F', $rubro['subtotal']);
+        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true);
+        $this->linea('borde');
+        $this->fila++;
+    }
+
+    private function pie(array $documento, string $aprobadoEl): void
+    {
+        $this->fila++;
+        $this->texto('A', 'Total');
+        $this->importe('F', $documento['total']);
+        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true)->setSize(14);
+        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getBorders()->getTop()
+            ->setBorderStyle(Border::BORDER_THICK)->getColor()->setARGB($this->colores['marca']);
+        $this->fila++;
+
+        $this->texto('A', $documento['totalEnLetras']);
+        $this->unir("A{$this->fila}:F{$this->fila}", $documento['totalEnLetras'], 115);
+        $this->fila += 2;
+
+        $this->texto('A', 'Importes según presupuesto aprobado el '.Formato::dia($aprobadoEl));
+        $this->hoja->getStyle("A{$this->fila}")->getFont()->setItalic(true)->getColor()->setARGB($this->colores['secundario']);
+    }
+
+    private function impresion(int $filaTitulos): void
+    {
+        $this->hoja->getPageSetup()
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)
+            ->setOrientation(PageSetup::ORIENTATION_PORTRAIT)
+            ->setFitToWidth(1)
+            ->setFitToHeight(0)
+            ->setRowsToRepeatAtTopByStartAndEnd($filaTitulos, $filaTitulos);
+        $this->hoja->getPageMargins()->setTop(0.6)->setBottom(0.7)->setLeft(0.5)->setRight(0.5);
+        $this->hoja->getHeaderFooter()->setOddFooter('&CHoja &P de &N');
+    }
+
+    /** Siempre como texto: nada de lo que escribió una persona se toma como fórmula. */
+    private function texto(string $columna, string $valor): void
+    {
+        $this->hoja->setCellValueExplicit($columna.$this->fila, $valor, DataType::TYPE_STRING);
+    }
+
+    /** Excel guarda los números como float: con 2 a 4 decimales se leen exactos. */
+    private function numero(string $columna, string $valor, string $formato): void
+    {
+        $this->hoja->setCellValueExplicit($columna.$this->fila, (float) $valor, DataType::TYPE_NUMERIC);
+        $this->hoja->getStyle($columna.$this->fila)->getNumberFormat()->setFormatCode($formato);
+    }
+
+    private function importe(string $columna, ?string $valor): void
+    {
+        if ($valor !== null) {
+            $this->numero($columna, $valor, self::MONEDA);
+        }
+    }
+
+    private function cantidad(string $columna, ?string $valor): void
+    {
+        if ($valor === null) {
+            return;
+        }
+
+        // Con "#,##0.####" un entero se vería "3,".
+        $decimales = strlen(rtrim(substr(strrchr(bcadd($valor, '0', 4), '.'), 1), '0'));
+        $this->numero($columna, $valor, $decimales === 0 ? '#,##0' : '#,##0.'.str_repeat('0', $decimales));
+    }
+
+    /** Excel no ajusta solo el alto de las celdas unidas. */
+    private function unir(string $rango, string $texto, int $letrasPorRenglon): void
+    {
+        $this->hoja->mergeCells($rango);
+        $this->hoja->getStyle($rango)->getAlignment()->setWrapText(true);
+        $renglones = (int) ceil(mb_strlen($texto) / $letrasPorRenglon);
+
+        if ($renglones > 1) {
+            $this->hoja->getRowDimension($this->fila)->setRowHeight($renglones * 15);
+        }
+    }
+
+    private function linea(string $color): void
+    {
+        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getBorders()->getBottom()
+            ->setBorderStyle(Border::BORDER_THIN)->getColor()->setARGB($this->colores[$color]);
+    }
+}

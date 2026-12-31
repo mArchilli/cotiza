@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoPresupuesto;
+use App\Exportacion\NombreArchivo;
 use App\Http\Requests\PresupuestoRequest;
 use App\Models\Preciario;
 use App\Models\Presupuesto;
@@ -206,6 +207,7 @@ class PresupuestoController extends Controller
                 'id' => $presupuesto->id,
                 'etiqueta' => $presupuesto->etiqueta(),
                 'aprobadoAt' => $presupuesto->aprobado_at?->toIso8601String(),
+                'nombrePdf' => NombreArchivo::de($presupuesto->etiqueta(), $presupuesto->escuela, 'pdf'),
             ],
             'documento' => $documento->armar($presupuesto),
         ];

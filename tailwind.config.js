@@ -1,4 +1,4 @@
-import defaultTheme from 'tailwindcss/defaultTheme';
+import defaultTheme from 'tailwindcss/defaultTheme.js';
 
 /*
  * Paleta de Cotizá: es el ÚNICO lugar del proyecto con valores de color.

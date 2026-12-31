@@ -24,3 +24,6 @@ yarn-error.log
 
 # Excel reales de preciarios: nunca se commitean
 /storage/app/private/preciarios-originales/
+
+# Caché de fuentes de DomPDF
+/storage/fonts/

@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PresupuestoAjusteController;
 use App\Http\Controllers\PresupuestoAprobacionController;
 use App\Http\Controllers\PresupuestoController;
+use App\Http\Controllers\PresupuestoExportacionController;
 use App\Http\Controllers\PresupuestoItemController;
 use App\Http\Controllers\PresupuestoPreciarioController;
 use App\Http\Controllers\ProfileController;
@@ -77,6 +78,8 @@ Route::middleware('auth')->controller(PresupuestoPreciarioController::class)->pr
 Route::middleware('auth')->prefix('presupuestos/{presupuesto}')->name('presupuestos.')->group(function () {
     Route::post('aprobar', [PresupuestoAprobacionController::class, 'aprobar'])->name('aprobar');
     Route::post('reabrir', [PresupuestoAprobacionController::class, 'reabrir'])->name('reabrir');
+    Route::get('pdf', [PresupuestoExportacionController::class, 'pdf'])->name('pdf');
+    Route::get('excel', [PresupuestoExportacionController::class, 'excel'])->name('excel');
     Route::get('ajuste', [PresupuestoAjusteController::class, 'probar'])->name('ajuste.probar');
     Route::post('ajuste', [PresupuestoAjusteController::class, 'aplicar'])->name('ajuste.aplicar');
     Route::delete('ajuste', [PresupuestoAjusteController::class, 'quitar'])->name('ajuste.quitar');

@@ -3,6 +3,7 @@ import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 import AvisoAprobado from './AvisoAprobado';
+import Exportar from './Exportar';
 import OtrasOpciones from './OtrasOpciones';
 
 /** La ficha de un presupuesto aprobado: solo lectura. */
@@ -25,7 +26,7 @@ export default function Aprobado({ presupuesto, documento }) {
 
             <AvisoAprobado presupuesto={presupuesto} />
 
-            {/* Fase 13: acá van "Compartir PDF" y "Descargar Excel". */}
+            <Exportar presupuesto={presupuesto} />
 
             <DocumentoPresupuesto documento={documento} />
 

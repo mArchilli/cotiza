@@ -30,6 +30,18 @@ class PresupuestoPolicy
             : true;
     }
 
+    /** PDF y Excel: solo de lo aprobado, que ya no cambia. */
+    public function exportar(User $usuario, Presupuesto $presupuesto): bool|Response
+    {
+        if (! $this->view($usuario, $presupuesto)) {
+            return false;
+        }
+
+        return $presupuesto->estaAprobado()
+            ? true
+            : Response::denyWithStatus(409, 'Este presupuesto está en borrador. Aprobalo para poder descargarlo o compartirlo.');
+    }
+
     public function reabrir(User $usuario, Presupuesto $presupuesto): bool
     {
         return $this->view($usuario, $presupuesto);
