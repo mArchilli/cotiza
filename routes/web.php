@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\ContratistaController;
 use App\Http\Controllers\Admin\ImportacionController;
 use App\Http\Controllers\Admin\PreciarioController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PresupuestoController;
+use App\Http\Controllers\PresupuestoItemController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +51,27 @@ Route::middleware(['auth', 'rol:superadmin'])->prefix('admin')->name('admin.')->
         Route::post('{importacion}/confirmar', 'confirmar')->name('confirmar');
         Route::delete('{importacion}', 'descartar')->name('descartar');
     });
+});
+
+// El acceso a cada presupuesto lo decide PresupuestoPolicy.
+Route::middleware('auth')->controller(PresupuestoController::class)->prefix('presupuestos')->name('presupuestos.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('crear', 'create')->name('create');
+    Route::post('/', 'store')->name('store');
+    Route::get('{presupuesto}', 'show')->name('show');
+    Route::get('{presupuesto}/editar', 'edit')->name('edit');
+    Route::put('{presupuesto}', 'update')->name('update');
+    Route::post('{presupuesto}/duplicar', 'duplicar')->name('duplicar');
+    Route::delete('{presupuesto}', 'destroy')->name('destroy');
+});
+
+// Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.
+Route::middleware('auth')->controller(PresupuestoItemController::class)->prefix('presupuestos/{presupuesto}')->name('presupuestos.')->scopeBindings()->group(function () {
+    Route::get('catalogo', 'catalogo')->middleware('throttle:catalogo')->name('catalogo');
+    Route::post('items', 'store')->name('items.store');
+    Route::post('items/libre', 'libre')->name('items.libre');
+    Route::patch('items/{item}', 'update')->name('items.update');
+    Route::delete('items/{item}', 'destroy')->name('items.destroy');
 });
 
 Route::middleware('auth')->group(function () {

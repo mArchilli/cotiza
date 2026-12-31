@@ -1,12 +1,18 @@
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import EstadoVacio from '@/Components/EstadoVacio';
+import Importe from '@/Components/Importe';
+import { claseBotonPrimario } from '@/Components/PrimaryButton';
 import Insignia from '@/Components/Insignia';
 import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatMes } from '@/lib/formato';
 import { Head, Link, usePage } from '@inertiajs/react';
 
-export default function Dashboard({ preciarios, contratistas }) {
+export default function Dashboard({
+    presupuestos,
+    preciarios,
+    contratistas,
+}) {
     const user = usePage().props.auth.user;
 
     return (
@@ -16,10 +22,7 @@ export default function Dashboard({ preciarios, contratistas }) {
             <Head title="Inicio" />
 
             <div className="grid gap-6 lg:grid-cols-2">
-                <EstadoVacio
-                    titulo="Presupuestos"
-                    descripcion="Acá vas a ver los presupuestos que armes."
-                />
+                <ResumenPresupuestos {...presupuestos} />
 
                 {preciarios && (
                     <Link
@@ -95,5 +98,63 @@ export default function Dashboard({ preciarios, contratistas }) {
                 )}
             </div>
         </AuthenticatedLayout>
+    );
+}
+
+function ResumenPresupuestos({ total, ultimos }) {
+    const nuevo = (
+        <Link
+            href={route('presupuestos.create')}
+            className={claseBotonPrimario}
+        >
+            Nuevo presupuesto
+        </Link>
+    );
+
+    if (total === 0) {
+        return (
+            <EstadoVacio
+                titulo="Presupuestos"
+                descripcion="Acá vas a ver los presupuestos que armes."
+            >
+                {nuevo}
+            </EstadoVacio>
+        );
+    }
+
+    return (
+        <Tarjeta className="min-w-0">
+            <h2 className="text-lg font-semibold">Presupuestos</h2>
+            <p className="mt-2 text-sm text-texto-600">
+                <span className="me-2 text-3xl font-bold tabular-nums text-texto-900">
+                    {total}
+                </span>
+                {total === 1 ? 'presupuesto' : 'presupuestos'}
+            </p>
+            <ul className="mt-3 divide-y divide-superficie-300">
+                {ultimos.map((p) => (
+                    <li key={p.id}>
+                        <Link
+                            href={route('presupuestos.show', p.id)}
+                            className="flex items-center justify-between gap-3 rounded py-3 hover:text-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                        >
+                            <span className="min-w-0 truncate font-semibold">
+                                {p.etiqueta} · {p.escuela}
+                            </span>
+                            <Importe valor={p.total} />
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <Link
+                    href={route('presupuestos.index')}
+                    className="rounded text-sm font-semibold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                >
+                    Ver todos
+                </Link>
+                {nuevo}
+            </div>
+        </Tarjeta>
     );
 }

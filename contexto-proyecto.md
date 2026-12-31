@@ -68,6 +68,55 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - **Unidades:** `App\Support\NormalizadorUnidad::normalizar()` (recorta, pasa a minúsculas y unifica `n°`/`no`/`n º` → `nº`, `m²` → `m2`, `m³` → `m3`, `día` → `dia`). Una unidad desconocida se guarda igual. `Item` la aplica solo al asignar `unidad`.
 - **Nada de floats para importes:** `decimal` en la base, strings en PHP y `bcmath` para operar y comparar. MySQL redondea sin avisar lo que pase de 4 decimales. En los tests (SQLite) los decimales son de punto flotante: la precisión de importes muy grandes solo se garantiza en MySQL.
 
+## Presupuestos
+
+### Modelo
+
+| Tabla | Modelo | Qué guarda |
+| --- | --- | --- |
+| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
+| `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden` |
+
+- **Encabezado:** `escuela`, `localidad` y `fecha`, las tres obligatorias (la fecha viene precargada con hoy) más el switch Obra / Fondo Compensador al crear. El listado busca por escuela o localidad y la copia se llama "Copia de <escuela>".
+- **"+ Nuevo presupuesto"** está en la barra superior para todos, incluido el superadmin.
+- **`numero`:** correlativo por usuario, se muestra como `P-0001`. Los borrados conservan el suyo.
+- **Versión:** al crear queda la vigente de ese momento y no cambia al editar ni al duplicar (el switch de preciario con recálculo es la fase 10).
+- **Copias del catálogo:** cada ítem copia código, designación, unidad y precio al agregarse. Si el catálogo o el preciario cambian, el presupuesto no cambia.
+- **Borrado lógico** (`softDeletes`).
+- Los totales están **cacheados**: después de tocar ítems o ajuste hay que llamar a `CalculadoraPresupuesto::recalcular()`.
+
+### Cálculo (`App\Presupuestos\CalculadoraPresupuesto`)
+
+- Modos de precio (`ModoPrecio`): `preciario`, `unitario_manual` (pisa al del preciario) y `total_manual` (sin cantidad × unitario).
+- Importe base = cantidad × unitario efectivo, a 2 decimales (la mitad hacia arriba). Sin cantidad o sin precio es 0.
+- Subtotal = suma de importes base.
+- **Ajuste global** (`TipoAjuste`): `porcentaje` → `subtotal × (1 + %/100)`; `monto` → `subtotal + monto`. Cada ítem se escala por `total objetivo / subtotal` y se redondea; la diferencia la absorbe el último ítem con importe (uno en $ 0 sigue en $ 0 y ninguno queda negativo).
+- Errores (`ErrorCalculo`): ajuste por monto con subtotal 0, o total negativo.
+
+Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 119,99. Cada uno escalado da $ 40,00, que sumarían $ 120,00: quedan **$ 40,00, $ 40,00 y $ 39,99**.
+
+### Búsqueda en el catálogo
+
+- `GET /presupuestos/{presupuesto}/catalogo?q=` (`BuscadorCatalogo`): responde JSON, solo al dueño, con límite de **90 pedidos por minuto** por usuario.
+- Solo partidas, mínimo 2 caracteres, máximo 15. Números y puntos (`12.3`) buscan por **comienzo de código** (el exacto primero); cualquier otra cosa busca en la designación **todas las palabras, en cualquier orden, sin mayúsculas ni tildes** (se compara en PHP para no depender de la base).
+- El precio es el de la versión **de ese presupuesto** (`null` si no tiene) y se marca lo ya agregado.
+- En pantalla (`Editor/BuscadorItems.jsx`): espera **350 ms** sin escribir, desde **2 caracteres**, y **cancela el pedido anterior** (`AbortController`). Flechas, Enter, Esc y clic. Al agregar, el foco va a la cantidad de la fila; si ya estaba, no se duplica y va a la fila existente.
+
+### Editor de ítems
+
+- En la ficha, agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final) y barra de totales fija abajo. El ajuste se muestra pero se edita recién en la fase 11.
+- Endpoints JSON del dueño (`PresupuestoItemController` → `EditorItems`): `POST items`, `POST items/libre`, `PATCH items/{item}`, `DELETE items/{item}`. Cada cambio bloquea el presupuesto, recalcula y devuelve **todos los rubros y totales** (`FichaPresupuesto`).
+- **Guardado automático** (`Editor/useGuardado.js`): al salir del campo o tras **600 ms** sin escribir, de a un pedido por vez, con aviso "Guardando…" / "Guardado".
+- Un ítem **sin precio o con precio 0** en el preciario entra en "Precio unitario propio" con un aviso.
+- **Ítems libres:** sin código (se muestran como "Libre"), con precio unitario propio o precio final directo, obligatorio al crearlos. La designación, la unidad y el rubro no se editan después: se quita y se vuelve a cargar.
+- **Números:** se escriben `1.234,56` o `1234.56` (`parseNumeroAR` en JS, `App\Support\NumeroAR` en PHP, mismas reglas). Ojo: `1.500` es **mil quinientos**. Cantidad y precio unitario hasta 4 decimales, precio final hasta 2, nunca negativos.
+
+### Privacidad
+
+- Cada usuario ve, edita, duplica y elimina **solo sus presupuestos** (`PresupuestoPolicy`), incluido el superadmin.
+- El superadmin no abre los de los contratistas: en la ficha de cada uno solo ve **la cantidad**.
+- Un contratista desactivado conserva sus presupuestos.
+
 ## Datos de los preciarios (mes base septiembre 2026)
 
 - Columnas: `RUBRO | ITEM | DESIGNACION | Unid. | Cant. | Precio Unitario | Precio Item | Precio Rubro | % incidencia`.
@@ -199,7 +248,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 
 ### Importes y cantidades
 
-- Siempre con `resources/js/lib/formato.js`: `formatPesos(valor)` y `formatNumero(valor, decimales)`.
+- Siempre con `resources/js/lib/formato.js`: `formatPesos(valor)`, `formatNumero(valor, decimales)`, `formatCantidad(valor)`, `formatDia(fecha)` y `parseNumeroAR(texto)`.
 
 ## Cuentas
 
@@ -253,6 +302,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
+- Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
 - Contratistas: `ContratistaController`, `app/Support/Invitaciones.php`, `app/Notifications/`, `app/Listeners/` y `resources/js/Pages/Admin/Contratistas/`
 - Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
@@ -270,10 +320,10 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 | 3 | Catálogo | Hecha |
 | 4 | Importador | Hecha |
 | 5 | Pantalla de carga con vista previa | Hecha |
-| 6 | Carga inicial real desde esa pantalla (la hace el dueño) | Pendiente |
+| 6 | Carga inicial real desde esa pantalla (la hace el dueño) | Hecha |
 | 7 | Contratistas | Hecha |
-| 8 | Presupuestos | Pendiente |
-| 9 | Editor de ítems | Pendiente |
+| 8 | Presupuestos | Hecha |
+| 9 | Editor de ítems | Hecha |
 | 10 | Switch de preciario | Pendiente |
 | 11 | Ajuste global | Pendiente |
 | 12 | Imprimir y PDF | Pendiente |

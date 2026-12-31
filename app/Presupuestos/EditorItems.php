@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Presupuestos;
+
+use App\Enums\ModoPrecio;
+use App\Models\Item;
+use App\Models\ItemPrecio;
+use App\Models\Presupuesto;
+use App\Models\PresupuestoItem;
+use Closure;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Los cambios sobre los ítems. Cada uno recalcula en la misma transacción. */
+class EditorItems
+{
+    /** Más que esto en una sola fila es un error de tipeo, y no entraría en la base. */
+    private const IMPORTE_MAXIMO = '10000000000000';
+
+    public function __construct(private CalculadoraPresupuesto $calculadora) {}
+
+    /**
+     * Copia la partida del catálogo con el precio de la versión del presupuesto.
+     * Si ya estaba, devuelve la fila existente.
+     *
+     * @return array{PresupuestoItem, bool} la fila y si ya estaba
+     */
+    public function agregar(Presupuesto $presupuesto, Item $item): array
+    {
+        return $this->cambiar($presupuesto, function () use ($presupuesto, $item) {
+            if ($existente = $presupuesto->items()->where('item_id', $item->id)->first()) {
+                return [$existente, true];
+            }
+
+            $precio = ItemPrecio::where('preciario_version_id', $presupuesto->preciario_version_id)
+                ->where('item_id', $item->id)
+                ->value('precio_unitario');
+            $sinPrecio = $precio === null || bccomp($precio, '0', 4) === 0;
+
+            return [$this->nuevaFila($presupuesto, [
+                'item_id' => $item->id,
+                'rubro_id' => $item->rubro_id,
+                'codigo' => $item->codigo,
+                'designacion' => $item->designacion,
+                'unidad' => $item->unidad,
+                'modo_precio' => $sinPrecio ? ModoPrecio::UnitarioManual : ModoPrecio::Preciario,
+                'precio_unitario_preciario' => $precio,
+            ]), false];
+        });
+    }
+
+    public function agregarLibre(Presupuesto $presupuesto, array $datos): PresupuestoItem
+    {
+        return $this->cambiar($presupuesto, fn () => $this->nuevaFila($presupuesto, $datos));
+    }
+
+    public function actualizar(Presupuesto $presupuesto, PresupuestoItem $fila, array $datos): void
+    {
+        $modo = ModoPrecio::from($datos['modo_precio']);
+
+        if ($modo === ModoPrecio::Preciario && $fila->precio_unitario_preciario === null) {
+            throw ValidationException::withMessages(['modo_precio' => 'Este ítem no tiene precio en el preciario.']);
+        }
+
+        $this->cambiar($presupuesto, fn () => $fila->fill($datos)->save());
+    }
+
+    public function quitar(Presupuesto $presupuesto, PresupuestoItem $fila): void
+    {
+        $this->cambiar($presupuesto, fn () => $fila->delete());
+    }
+
+    private function nuevaFila(Presupuesto $presupuesto, array $datos): PresupuestoItem
+    {
+        return $presupuesto->items()->create($datos + ['orden' => (int) $presupuesto->items()->max('orden') + 1]);
+    }
+
+    private function cambiar(Presupuesto $presupuesto, Closure $cambio): mixed
+    {
+        try {
+            return DB::transaction(function () use ($presupuesto, $cambio) {
+                // Bloqueado: dos altas simultáneas no pueden duplicar un ítem.
+                Presupuesto::whereKey($presupuesto->id)->lockForUpdate()->firstOrFail();
+
+                $resultado = $cambio();
+                $this->controlarTamanio($presupuesto);
+                $this->calculadora->recalcular($presupuesto);
+                // "Última modificación" cuenta aunque el total no cambie.
+                $presupuesto->touch();
+
+                return $resultado;
+            });
+        } catch (ErrorCalculo $error) {
+            throw ValidationException::withMessages(['ajuste' => $error->getMessage()]);
+        }
+    }
+
+    private function controlarTamanio(Presupuesto $presupuesto): void
+    {
+        foreach ($presupuesto->items()->get() as $fila) {
+            $importe = $fila->modo_precio === ModoPrecio::TotalManual
+                ? ($fila->total_manual ?? '0')
+                : bcmul($fila->cantidad ?? '0', $fila->precioUnitario() ?? '0', 2);
+
+            if (bccomp($importe, self::IMPORTE_MAXIMO, 2) > 0) {
+                throw ValidationException::withMessages(['cantidad' => 'El importe da un número demasiado grande.']);
+            }
+        }
+    }
+}

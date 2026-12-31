@@ -52,3 +52,53 @@ export function formatFecha(iso) {
         timeStyle: 'short',
     }).format(new Date(iso));
 }
+
+/**
+ * Número escrito a mano: "1.234,56", "1234,56" o "1234.56". Devuelve un string con
+ * punto decimal, o null si no se entiende. Mismas reglas que App\Support\NumeroAR.
+ *
+ * parseNumeroAR('1.500');    // "1500"
+ * parseNumeroAR('12.5');     // "12.5"
+ * parseNumeroAR('1.234,56'); // "1234.56"
+ */
+export function parseNumeroAR(texto) {
+    let limpio = String(texto).replace(/[\s$]+/g, '');
+    const signo = limpio.startsWith('-') ? '-' : '';
+    limpio = limpio.slice(signo.length);
+
+    if (limpio.includes(',')) {
+        // Con coma decimal, los puntos solo pueden separar miles.
+        if (!/^((\d+|\d{1,3}(\.\d{3})+),\d*|,\d+)$/.test(limpio)) return null;
+        limpio = limpio.replace(/\./g, '').replace(',', '.');
+    } else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(limpio)) {
+        limpio = limpio.replace(/\./g, '');
+    } else if (!/^(\d+(\.\d*)?|\.\d+)$/.test(limpio)) {
+        return null;
+    }
+
+    if (limpio.startsWith('.')) limpio = `0${limpio}`;
+
+    return signo + limpio.replace(/\.$/, '');
+}
+
+/** Cantidad o precio para leer y editar: hasta 4 decimales, sin ceros de más. */
+export function formatCantidad(valor) {
+    if (valor === null || valor === undefined || valor === '') return '';
+
+    return new Intl.NumberFormat('es-AR', {
+        maximumFractionDigits: 4,
+    }).format(valor);
+}
+
+/** "2026-10-05" → "05/10/2026", sin pasar por Date. */
+export function formatDia(fecha) {
+    return fecha.split('-').reverse().join('/');
+}
+
+/** La fecha de hoy según el dispositivo, como "AAAA-MM-DD". */
+export function hoyISO() {
+    const hoy = new Date();
+    const dos = (n) => String(n).padStart(2, '0');
+
+    return `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
+}

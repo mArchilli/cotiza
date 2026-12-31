@@ -74,6 +74,8 @@ class ContratistaController extends Controller
                 ...$contratista->only('id', 'name', 'email', 'empresa', 'telefono', 'notas_internas', 'activo'),
                 'ultimoAcceso' => $contratista->ultimo_acceso_at?->toIso8601String(),
                 'alta' => $contratista->created_at->toIso8601String(),
+                // Solo la cantidad: el contenido es privado de cada uno.
+                'presupuestos' => $contratista->presupuestos()->count(),
             ],
             // Solo llega justo después de crear o reenviar.
             'invitacion' => $request->session()->get('invitacion'),

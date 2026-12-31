@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Enums\Rol;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -64,6 +65,11 @@ class User extends Authenticatable
             'activo' => 'boolean',
             'ultimo_acceso_at' => 'datetime',
         ];
+    }
+
+    public function presupuestos(): HasMany
+    {
+        return $this->hasMany(Presupuesto::class);
     }
 
     public function esSuperadmin(): bool

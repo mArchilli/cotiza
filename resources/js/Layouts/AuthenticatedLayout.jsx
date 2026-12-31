@@ -18,6 +18,11 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const links = [
         { nombre: 'Inicio', ruta: 'dashboard' },
+        {
+            nombre: 'Mis presupuestos',
+            ruta: 'presupuestos.index',
+            tambien: 'presupuestos.*',
+        },
         ...(esSuperadmin
             ? [
                   {
@@ -43,7 +48,7 @@ export default function AuthenticatedLayout({ header, children }) {
         <div className="min-h-screen bg-fondo-50">
             <nav className="bg-primario-800 text-white">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center gap-8">
+                    <div className="flex items-center gap-4 xl:gap-8">
                         <Link
                             href={route('dashboard')}
                             className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
@@ -51,12 +56,13 @@ export default function AuthenticatedLayout({ header, children }) {
                             <ApplicationLogo className="h-8 w-auto" />
                         </Link>
 
-                        <div className="hidden items-center gap-1 md:flex">
+                        <div className="hidden items-center gap-1 lg:flex">
                             {links.map((link) => (
                                 <NavLink
                                     key={link.ruta}
                                     href={route(link.ruta)}
                                     active={esActual(link)}
+                                    className="whitespace-nowrap lg:px-2 xl:px-3"
                                 >
                                     {link.nombre}
                                 </NavLink>
@@ -64,9 +70,22 @@ export default function AuthenticatedLayout({ header, children }) {
                         </div>
                     </div>
 
-                    <div className="hidden md:block">
+                    <div className="flex items-center gap-2">
+                        <Link
+                            href={route('presupuestos.create')}
+                            aria-label="Nuevo presupuesto"
+                            className="whitespace-nowrap rounded-lg bg-acento-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-acento-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500 focus-visible:ring-offset-2 focus-visible:ring-offset-primario-800"
+                        >
+                            + Nuevo
+                            <span className="hidden sm:inline lg:hidden xl:inline">
+                                {' '}
+                                presupuesto
+                            </span>
+                        </Link>
+
+                        <div className="hidden lg:block">
                         <Dropdown>
-                            <Dropdown.Trigger className="inline-flex max-w-xs items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primario-100 transition-colors hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500">
+                            <Dropdown.Trigger className="inline-flex max-w-32 items-center gap-2 rounded-lg xl:max-w-xs px-3 py-2 text-sm font-semibold text-primario-100 transition-colors hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500">
                                 <span className="truncate">{user.name}</span>
                                 <svg
                                     aria-hidden="true"
@@ -95,7 +114,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                 </Dropdown.Link>
                             </Dropdown.Content>
                         </Dropdown>
-                    </div>
+                        </div>
 
                     <button
                         type="button"
@@ -103,7 +122,7 @@ export default function AuthenticatedLayout({ header, children }) {
                         aria-expanded={menuAbierto}
                         aria-controls="menu-movil"
                         aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
-                        className="-me-2 rounded-lg p-2 text-primario-100 hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500 md:hidden"
+                        className="-me-2 rounded-lg p-2 text-primario-100 hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500 lg:hidden"
                     >
                         <svg
                             aria-hidden="true"
@@ -123,6 +142,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             />
                         </svg>
                     </button>
+                    </div>
                 </div>
 
                 <AnimatePresence initial={false}>
@@ -136,7 +156,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                 duration: sinAnimaciones ? 0 : 0.2,
                                 ease: 'easeOut',
                             }}
-                            className="overflow-hidden md:hidden"
+                            className="overflow-hidden lg:hidden"
                         >
                             <div className="space-y-1 px-4 pb-3 pt-1">
                                 {links.map((link) => (

@@ -97,7 +97,8 @@ export default function Editar({ contratista, invitacion }) {
                         Alta: {formatFecha(contratista.alta)} · Último acceso:{' '}
                         {contratista.ultimoAcceso
                             ? formatFecha(contratista.ultimoAcceso)
-                            : 'nunca ingresó'}
+                            : 'nunca ingresó'}{' '}
+                        · Presupuestos: {contratista.presupuestos}
                     </p>
                 </>
             }
