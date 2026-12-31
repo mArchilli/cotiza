@@ -7,10 +7,11 @@
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         @include('partials.letra')
+        @include('partials.pwa')
 
         <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:600,700|manrope:400,500,600,700&display=swap" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+        <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:600,700|manrope:400,500,600,700&display=swap" rel="stylesheet" crossorigin="anonymous" />
 
         <!-- Scripts -->
         @routes

@@ -18,6 +18,9 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(): Response
     {
+        // Se llega acá también cuando vence la sesión: se borra lo que quedó en el historial.
+        Inertia::clearHistory();
+
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
@@ -46,6 +49,9 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
+
+        // Después de invalidar: el aviso viaja en la sesión nueva.
+        Inertia::clearHistory();
 
         return redirect('/');
     }

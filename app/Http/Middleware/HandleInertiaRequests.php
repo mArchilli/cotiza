@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -13,6 +15,19 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function handle(Request $request, Closure $next)
+    {
+        /*
+         * Inertia guarda cada pantalla en el historial del navegador y "atrás"
+         * la muestra sin consultar al servidor. Cifrado, al cerrar sesión se
+         * descarta la clave y ya no se puede leer. El navegador solo puede
+         * cifrar con HTTPS o en localhost: entrando por la IP de la PC, no.
+         */
+        Inertia::encryptHistory($request->isSecure() || in_array($request->getHost(), ['localhost', '127.0.0.1'], true));
+
+        return parent::handle($request, $next);
+    }
 
     /**
      * Determine the current asset version.

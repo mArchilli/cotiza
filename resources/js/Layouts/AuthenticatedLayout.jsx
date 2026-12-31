@@ -1,9 +1,11 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
 import MensajesFlash from '@/Components/MensajesFlash';
+import ModalInstalar from '@/Components/ModalInstalar';
 import NavLink from '@/Components/NavLink';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import TransicionPagina from '@/Components/TransicionPagina';
+import { useInstalar } from '@/lib/instalar';
 import { useLetraGrande } from '@/lib/letra';
 import { Link, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -18,6 +20,8 @@ export default function AuthenticatedLayout({ header, children }) {
     const sinAnimaciones = useReducedMotion();
     const [grande, cambiarLetra] = useLetraGrande();
     const textoLetra = grande ? 'Letra normal' : 'Letra más grande';
+    const { instalada } = useInstalar();
+    const [ayudaInstalar, setAyudaInstalar] = useState(false);
 
     const links = [
         { nombre: 'Inicio', ruta: 'dashboard' },
@@ -93,6 +97,15 @@ export default function AuthenticatedLayout({ header, children }) {
                                     <Dropdown.Boton onClick={cambiarLetra}>
                                         {textoLetra}
                                     </Dropdown.Boton>
+                                    {!instalada && (
+                                        <Dropdown.Boton
+                                            onClick={() =>
+                                                setAyudaInstalar(true)
+                                            }
+                                        >
+                                            Instalar Cotizá
+                                        </Dropdown.Boton>
+                                    )}
                                     <Dropdown.Link href={route('profile.edit')}>
                                         Mi perfil
                                     </Dropdown.Link>
@@ -192,6 +205,17 @@ export default function AuthenticatedLayout({ header, children }) {
                                     >
                                         {textoLetra}
                                     </button>
+                                    {!instalada && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setAyudaInstalar(true)
+                                            }
+                                            className="flex min-h-12 w-full items-center rounded-lg px-3 py-2.5 text-base font-semibold text-primario-100 hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento-500"
+                                        >
+                                            Instalar Cotizá
+                                        </button>
+                                    )}
                                     <ResponsiveNavLink
                                         href={route('profile.edit')}
                                         active={route().current('profile.edit')}
@@ -225,6 +249,11 @@ export default function AuthenticatedLayout({ header, children }) {
             </TransicionPagina>
 
             <MensajesFlash />
+
+            <ModalInstalar
+                show={ayudaInstalar}
+                onClose={() => setAyudaInstalar(false)}
+            />
         </div>
     );
 }

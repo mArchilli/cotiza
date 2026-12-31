@@ -353,6 +353,47 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 - Enlaces sueltos: clase `.enlace`. Botones: `PrimaryButton`, `SecondaryButton`, `DangerButton` (ancho completo en celular). Confirmaciones: `ModalConfirmacion`. Hoja desde abajo: `Modal` con `hoja`.
 - Los mensajes flash salen arriba: abajo está la barra del total.
 
+## App instalable (PWA)
+
+Cotizá se instala en el celular o la PC y se abre como una app. **No funciona sin conexión**: sin internet solo muestra un aviso.
+
+### Qué genera cada cosa
+
+| Archivo | Lo genera | Se commitea |
+| --- | --- | --- |
+| `public/iconos/*.png` y `public/favicon.ico` | `npm run iconos` (`scripts/iconos.js`, con `sharp`), a mano cuando cambia el logo o la paleta | Sí |
+| `public/manifest.webmanifest` y `public/offline.html` | `npm run build` (`scripts/pwa.js`) | Sí |
+| La línea `const VERSION` de `public/sw.js` | `npm run build` (el resto de `sw.js` se edita a mano) | Sí |
+
+- Colores de `tailwind.config.js` y dibujo de `ApplicationLogo.jsx` (`scripts/logo.js` lo lee entre los comentarios `Marca` y `C o t i z á`).
+- Manifest: `start_url` `/dashboard`, `scope` `/`, `standalone`. Las etiquetas del `<head>` están en `resources/views/partials/pwa.blade.php` (layout y páginas de error).
+- Al cambiar la paleta: `npm run iconos` y después `npm run build`.
+
+### Service worker (`public/sw.js`, sin librerías)
+
+**No guarda datos de presupuestos ni de usuarios.**
+
+| Guarda | Nunca guarda |
+| --- | --- |
+| `/build/assets/` con hash, `/iconos/`, el manifest, `offline.html` y las fuentes de fonts.bunny.net | Páginas HTML, respuestas de Inertia, JSON, PDF, Excel, nada de las rutas de la app y nada que no sea GET |
+
+- Una navegación sin conexión muestra `offline.html`. Como Inertia pide datos y no páginas, `resources/js/lib/pwa.js` abre la dirección de verdad cuando un pedido GET falla por la red.
+- La versión es un hash de lo que puede guardar. Al activarse una nueva borra las cachés anteriores y toma el control (`skipWaiting`, `clients.claim`).
+- Se registra en producción y en `localhost`.
+
+### Celulares compartidos
+
+- `NoGuardarEnCache` pone `Cache-Control: no-store` y `Pragma: no-cache` en todas las respuestas de la app (con sesión o sin ella).
+- El historial de Inertia va **cifrado** y se borra al cerrar sesión, al llegar al login y al cortar la sesión de un desactivado: "atrás" no muestra pantallas anteriores. El navegador solo cifra con HTTPS o en `localhost`; entrando por la IP de la PC no se cifra.
+- Si el navegador restaura la página desde su memoria, se recarga.
+
+### Aviso "Instalar Cotizá"
+
+- Tarjeta en el inicio (`Components/TarjetaInstalar.jsx`) y opción en el menú del usuario (`ModalInstalar.jsx`). El estado está en `lib/instalar.js`.
+- Chrome, Edge y Samsung Internet: botón que abre la instalación (`beforeinstallprompt`).
+- **iPhone y iPad** (`PasosIPhone.jsx`): 1. Tocar Compartir. 2. "Agregar a inicio". 3. "Agregar".
+- "Ahora no" oculta la tarjeta 30 días (`localStorage`, `cotiza-instalar-despues`). Abierta como app, no se muestra nada.
+
 ## Cuentas
 
 - **Nadie puede eliminar su propia cuenta**: `DELETE /profile` responde 403. Las bajas las hace el superadmin.
@@ -381,7 +422,9 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 - **Correo:** en Hostinger hay que configurar el SMTP del dominio (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) para que salgan las invitaciones, y `APP_URL` con el subdominio real.
 - Scheduler: hace falta un cron en el hosting, `* * * * * php /ruta/al/proyecto/artisan schedule:run`.
 - PHP tiene que aceptar subidas de al menos 10 MB (`upload_max_filesize` y `post_max_size`).
-- Los assets se compilan en local (`npm run build`).
+- Los assets se compilan en local (`npm run build`). Subir juntos `public/build/`, `public/sw.js`, `public/offline.html`, `public/manifest.webmanifest` y `public/iconos/`.
+- **La instalación como app necesita HTTPS** (en la PC, `localhost` sirve para probar).
+- `public/.htaccess` declara el tipo `application/manifest+json` y sirve `sw.js` y `manifest.webmanifest` con `Cache-Control: no-cache`, para que las actualizaciones lleguen. Verificarlo en Hostinger.
 - **DomPDF** necesita las extensiones `dom`, `mbstring` y `gd` de PHP: **verificarlas en Hostinger**. Además escribe en `storage/fonts/` (lo crea solo; `storage` tiene que ser escribible).
 
 ## Forma de trabajo
@@ -433,5 +476,6 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 | 11 | Celular y personas mayores, con Terminar presupuesto | Hecha |
 | 12 | Vista previa, ajuste del total y aprobación | Hecha |
 | 13 | PDF, compartir y Excel | Hecha |
-| 14 | Simplificación visual y de uso | Pendiente |
-| 15 | Deploy | Pendiente |
+| 14 | PWA: app instalable | Hecha |
+| 15 | Simplificación visual y de uso | Pendiente |
+| 16 | Deploy | Pendiente |

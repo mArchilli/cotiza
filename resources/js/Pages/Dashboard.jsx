@@ -3,6 +3,7 @@ import EstadoVacio from '@/Components/EstadoVacio';
 import Importe from '@/Components/Importe';
 import { claseBotonPrimario } from '@/Components/PrimaryButton';
 import Insignia from '@/Components/Insignia';
+import TarjetaInstalar from '@/Components/TarjetaInstalar';
 import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatMes } from '@/lib/formato';
@@ -20,6 +21,8 @@ export default function Dashboard({
             header={<EncabezadoPagina titulo={`¡Hola, ${user.name}!`} />}
         >
             <Head title="Inicio" />
+
+            <TarjetaInstalar className="mb-6" />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ResumenPresupuestos {...presupuestos} />

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\CerrarSesionSiInactivo;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NoGuardarEnCache;
 use App\Http\Middleware\VerificarRol;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Antes que todos: cubre también lo que cortan el login, el CSRF o los límites.
+        $middleware->web(prepend: [
+            NoGuardarEnCache::class,
+        ]);
+
         $middleware->web(append: [
             CerrarSesionSiInactivo::class,
             HandleInertiaRequests::class,

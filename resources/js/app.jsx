@@ -1,12 +1,17 @@
 import '../css/app.css';
 import './bootstrap';
+// Temprano: "beforeinstallprompt" llega una sola vez.
+import './lib/instalar';
 
 import { createInertiaApp } from '@inertiajs/react';
 import { MotionConfig } from 'framer-motion';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import { iniciarPwa } from './lib/pwa';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Cotizá';
+
+iniciarPwa();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
