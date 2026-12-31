@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CerrarSesionSiInactivo;
+use App\Http\Middleware\EnvioUnico;
 use App\Http\Middleware\ExigirCorreo;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoGuardarEnCache;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'rol' => VerificarRol::class,
             'correo' => ExigirCorreo::class,
+            'envio-unico' => EnvioUnico::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

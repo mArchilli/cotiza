@@ -18,6 +18,11 @@ return [
         'password' => env('SUPERADMIN_PASSWORD'),
     ],
 
+    /* Cuánto espera un envío repetido a que termine el primero (EnvioUnico). */
+    'envios' => [
+        'espera_segundos' => 30,
+    ],
+
     /* Hoja del Excel que se importa por defecto para cada preciario (por slug). */
     'hojas' => [
         'obra' => 'PRESUPUESTO BASE',

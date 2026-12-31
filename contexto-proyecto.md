@@ -431,8 +431,28 @@ Textos y lógica en `resources/js/lib/conexion.js`; lo visible, en `Components/A
 - **Envíos de Inertia** (todo lo que no es GET): `iniciarConexion()` envuelve `router.visit`, así que no hay que hacer nada en cada formulario. Si no hay respuesta del servidor, sale una ventana con "Probar de nuevo", que repite ese mismo envío con sus opciones. Al cerrar sesión, en cambio, explica que la sesión sigue abierta.
 - **Lo escrito no se borra:** en un envío no usar `onFinish` para vaciar campos (corre también sin internet); usar `onSuccess` u `onError`. Como el envío puede repetirse, lo que se cuente por envío va en `onStart`.
 - **Pedidos JSON** (ítems, búsqueda, cuentas de prueba, PDF): cada pantalla muestra el error en su lugar, con los mismos textos (`esSinRed`, `SIN_GUARDAR`).
-- Si la conexión se cortó después de que el servidor recibió el envío, "Probar de nuevo" lo manda otra vez (un alta o una copia podría quedar duplicada).
+- Si la conexión se cortó después de que el servidor recibió el envío, "Probar de nuevo" lo manda otra vez. No duplica nada: ver "Envíos repetidos".
 - Para probarlo con DevTools en "Offline": el service worker sigue teniendo red, así que un cambio de pantalla puede cargar igual.
+
+### Envíos repetidos (no duplicar)
+
+- **Clave por envío** (`resources/js/lib/envios.js`): un interceptor de axios pone `Idempotency-Key` a todo POST, sea de Inertia o de datos; las pantallas no hacen nada. Mientras el servidor no responda (corte, 5xx o 409), el mismo envío (misma dirección y datos) **reusa la clave**: con "Probar de nuevo" o tocando otra vez el botón. Con la respuesta se descarta. Vive en memoria: recargando la página se pierde.
+- No usa `crypto.randomUUID`, que no existe sin HTTPS.
+- **Middleware `envio-unico`** (`EnvioUnico`): guarda 24 horas en caché el resultado, por usuario, dirección y clave, cifrado (puede llevar el enlace de invitación). Si la clave llega de nuevo no corre el controlador y responde lo mismo: la redirección con su aviso o, en los ítems, la misma `fila` y `existente` con **la ficha armada en ese momento**, no la guardada.
+- Un envío con error no se guarda: corregido, vuelve a entrar. Sin clave, todo funciona como siempre.
+- Si el repetido llega mientras el primero sigue en curso, espera hasta 30 s (`cotiza.envios.espera_segundos`) y después responde **409**.
+- Usa el caché configurado (`database` o `file`, con bloqueos); las tablas `cache` y `cache_locks` ya existen.
+
+| Con `envio-unico` (crean registros) |
+| --- |
+| Crear presupuesto y duplicarlo |
+| Agregar ítem desde el buscador y agregar ítem libre |
+| Subir un archivo de preciario y confirmar la carga |
+| Crear contratista |
+
+**Un envío nuevo que cree registros lleva `->middleware('envio-unico')` en su ruta.**
+
+Los que **solo cambian** algo no lo usan, porque repetirlos no duplica: guardar datos, cantidades y precios, ajuste, honorarios, decisiones de una carga, reabrir y desactivar o reactivar. En algunos, la segunda vez muestra un aviso aunque la primera haya salido bien: aprobar ("está aprobado"), cambiar de preciario o actualizar precios ("ya usa esos precios"), eliminar (no se encuentra) y cambiar la contraseña (la actual ya no es esa). "Reenviar invitación" manda otro correo y anula el enlace anterior.
 
 ### Qué genera cada cosa
 
@@ -566,7 +586,7 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 ## Mapa del código
 
 - Roles: `app/Enums/Rol.php`, `app/Models/User.php`
-- Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`) y `CerrarSesionSiInactivo`
+- Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`), `CerrarSesionSiInactivo` y `EnvioUnico` (alias `envio-unico`)
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
@@ -603,3 +623,4 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Hecha |
 | 16c | Honorarios del representante técnico y datos del emisor fijos al aprobar | Hecha |
 | 16d | Avisos sin conexión, cierre de otras sesiones al cambiar la contraseña y totales juntos en el Excel | Hecha |
+| 16e | Evitar duplicados al reintentar sin conexión | Hecha |

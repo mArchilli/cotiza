@@ -32,7 +32,7 @@ Route::middleware(['auth', 'rol:superadmin'])->prefix('admin')->name('admin.')->
     Route::controller(ContratistaController::class)->prefix('contratistas')->group(function () {
         Route::get('/', 'index')->name('contratistas');
         Route::get('crear', 'create')->name('contratistas.create');
-        Route::post('/', 'store')->name('contratistas.store');
+        Route::post('/', 'store')->middleware('envio-unico')->name('contratistas.store');
         Route::get('{contratista}', 'edit')->name('contratistas.edit');
         Route::put('{contratista}', 'update')->name('contratistas.update');
         Route::post('{contratista}/invitacion', 'invitar')->name('contratistas.invitar');
@@ -48,26 +48,27 @@ Route::middleware(['auth', 'rol:superadmin'])->prefix('admin')->name('admin.')->
 
     Route::controller(ImportacionController::class)->prefix('importaciones')->name('importaciones.')->group(function () {
         Route::get('crear', 'create')->name('create');
-        Route::post('/', 'store')->name('store');
+        Route::post('/', 'store')->middleware('envio-unico')->name('store');
         Route::get('{importacion}/configurar', 'configurar')->name('configurar');
         Route::patch('{importacion}/configurar', 'guardarConfiguracion')->name('guardar-configuracion');
         Route::get('{importacion}', 'show')->name('show');
         Route::patch('{importacion}/decisiones', 'decisiones')->name('decisiones');
-        Route::post('{importacion}/confirmar', 'confirmar')->name('confirmar');
+        Route::post('{importacion}/confirmar', 'confirmar')->middleware('envio-unico')->name('confirmar');
         Route::delete('{importacion}', 'descartar')->name('descartar');
     });
 });
 
+// "envio-unico" va en todo lo que crea registros: repetirlo no duplica nada.
 // El acceso a cada presupuesto lo decide PresupuestoPolicy.
 Route::middleware('auth')->controller(PresupuestoController::class)->prefix('presupuestos')->name('presupuestos.')->group(function () {
     Route::get('/', 'index')->name('index');
     Route::get('crear', 'create')->name('create');
-    Route::post('/', 'store')->name('store');
+    Route::post('/', 'store')->middleware('envio-unico')->name('store');
     Route::get('{presupuesto}', 'show')->name('show');
     Route::get('{presupuesto}/editar', 'edit')->name('edit');
     Route::get('{presupuesto}/vista-previa', 'vistaPrevia')->name('vista-previa');
     Route::put('{presupuesto}', 'update')->name('update');
-    Route::post('{presupuesto}/duplicar', 'duplicar')->name('duplicar');
+    Route::post('{presupuesto}/duplicar', 'duplicar')->middleware('envio-unico')->name('duplicar');
     Route::delete('{presupuesto}', 'destroy')->name('destroy');
 });
 
@@ -92,8 +93,8 @@ Route::middleware('auth')->prefix('presupuestos/{presupuesto}')->name('presupues
 // Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.
 Route::middleware('auth')->controller(PresupuestoItemController::class)->prefix('presupuestos/{presupuesto}')->name('presupuestos.')->scopeBindings()->group(function () {
     Route::get('catalogo', 'catalogo')->middleware('throttle:catalogo')->name('catalogo');
-    Route::post('items', 'store')->name('items.store');
-    Route::post('items/libre', 'libre')->name('items.libre');
+    Route::post('items', 'store')->middleware('envio-unico')->name('items.store');
+    Route::post('items/libre', 'libre')->middleware('envio-unico')->name('items.libre');
     Route::patch('items/{item}', 'update')->name('items.update');
     Route::delete('items/{item}', 'destroy')->name('items.destroy');
     Route::post('items/{item}/revisado', 'revisado')->name('items.revisado');
