@@ -8,6 +8,7 @@ export default forwardRef(function TextInput(
 
     useImperativeHandle(ref, () => ({
         focus: () => localRef.current?.focus(),
+        getBoundingClientRect: () => localRef.current.getBoundingClientRect(),
         select: () => localRef.current?.select(),
     }));
 

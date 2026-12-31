@@ -1,23 +1,22 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
 import MensajesFlash from '@/Components/MensajesFlash';
+import MenuCompleto from '@/Components/MenuCompleto';
 import ModalInstalar from '@/Components/ModalInstalar';
 import NavLink from '@/Components/NavLink';
-import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import TransicionPagina from '@/Components/TransicionPagina';
 import { useInstalar } from '@/lib/instalar';
 import { useLetraGrande } from '@/lib/letra';
 import { Link, usePage } from '@inertiajs/react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props.auth.user;
     const esSuperadmin = user.rol === 'superadmin';
 
     const [menuAbierto, setMenuAbierto] = useState(false);
-    // MotionConfig no frena las animaciones de altura: se resuelve acá.
-    const sinAnimaciones = useReducedMotion();
+    const cerrarMenu = useCallback(() => setMenuAbierto(false), []);
+    const barra = useRef(null);
     const [grande, cambiarLetra] = useLetraGrande();
     const textoLetra = grande ? 'Letra normal' : 'Letra más grande';
     const { instalada } = useInstalar();
@@ -51,23 +50,46 @@ export default function AuthenticatedLayout({ header, children }) {
     const esActual = ({ ruta, tambien }) =>
         route().current(ruta) || (!!tambien && route().current(tambien));
 
+    // El alto de la barra fija, para que no tape lo que se enfoca (app.css).
+    useEffect(() => {
+        const raiz = document.documentElement;
+        const medir = new ResizeObserver(() =>
+            raiz.style.setProperty(
+                '--alto-barra',
+                `${barra.current.offsetHeight}px`,
+            ),
+        );
+        medir.observe(barra.current);
+
+        return () => {
+            medir.disconnect();
+            raiz.style.removeProperty('--alto-barra');
+        };
+    }, []);
+
     return (
         <div className="min-h-screen bg-fondo-50 print:min-h-0 print:bg-transparent">
-            <nav className="bg-primario-800 text-white print:hidden">
-                <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
+            {/* Fija y de color sólido, hasta detrás de la hora: sin transparencias
+                ni sombras, para que Safari no muestre lo de atrás borroso. */}
+            <nav
+                ref={barra}
+                data-barra
+                className="sticky top-0 z-30 bg-primario-800 pt-[env(safe-area-inset-top)] text-white print:hidden"
+            >
+                <div className="margen-seguro mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 py-2">
                     <Link
                         href={route('dashboard')}
                         className="inline-flex min-h-12 items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
                     >
-                        <ApplicationLogo className="h-8 w-auto" />
+                        <ApplicationLogo className="h-7 w-auto sm:h-8" />
                     </Link>
 
-                    <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+                    <div className="ms-auto flex flex-wrap items-center justify-end gap-1 sm:gap-2">
                         {/* Contorno y no relleno: la acción principal es la de cada pantalla. */}
                         <Link
                             href={route('presupuestos.create')}
                             aria-label="Nuevo presupuesto"
-                            className="inline-flex min-h-12 items-center rounded-lg border-2 border-primario-100 px-3 text-base font-bold text-white transition-colors hover:bg-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                            className="inline-flex min-h-12 items-center rounded-lg border-2 border-primario-100 px-2.5 text-base font-bold text-white transition-colors hover:bg-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
                         >
                             + Nuevo
                             <span className="hidden sm:inline">
@@ -75,7 +97,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             </span>
                         </Link>
 
-                        <div className="hidden md:block">
+                        <div className="hidden lg:block">
                             <Dropdown>
                                 <Dropdown.Trigger className="inline-flex min-h-12 max-w-xs items-center gap-2 rounded-lg px-3 py-2 text-base font-bold text-white transition-colors hover:bg-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500">
                                     <span className="truncate">{user.name}</span>
@@ -122,10 +144,10 @@ export default function AuthenticatedLayout({ header, children }) {
 
                         <button
                             type="button"
-                            onClick={() => setMenuAbierto((abierto) => !abierto)}
+                            onClick={() => setMenuAbierto(true)}
+                            aria-haspopup="dialog"
                             aria-expanded={menuAbierto}
-                            aria-controls="menu-movil"
-                            className="inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-base font-bold text-white hover:bg-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500 md:hidden"
+                            className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-2 text-base font-bold text-white hover:bg-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500 sm:gap-2 sm:px-3 lg:hidden"
                         >
                             <svg
                                 aria-hidden="true"
@@ -136,21 +158,15 @@ export default function AuthenticatedLayout({ header, children }) {
                                 fill="none"
                                 viewBox="0 0 24 24"
                             >
-                                <path
-                                    d={
-                                        menuAbierto
-                                            ? 'M6 18L18 6M6 6l12 12'
-                                            : 'M4 6h16M4 12h16M4 18h16'
-                                    }
-                                />
+                                <path d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
-                            {menuAbierto ? 'Cerrar' : 'Menú'}
+                            Menú
                         </button>
                     </div>
                 </div>
 
                 {/* En renglón aparte y con salto de línea: entran siempre, con cualquier letra. */}
-                <div className="mx-auto hidden max-w-7xl flex-wrap gap-1 px-4 pb-2 sm:px-6 md:flex lg:px-8">
+                <div className="margen-seguro mx-auto hidden max-w-7xl flex-wrap gap-1 pb-2 lg:flex">
                     {links.map((link) => (
                         <NavLink
                             key={link.ruta}
@@ -161,89 +177,35 @@ export default function AuthenticatedLayout({ header, children }) {
                         </NavLink>
                     ))}
                 </div>
-
-                <AnimatePresence initial={false}>
-                    {menuAbierto && (
-                        <motion.div
-                            id="menu-movil"
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{
-                                duration: sinAnimaciones ? 0 : 0.2,
-                                ease: 'easeOut',
-                            }}
-                            className="overflow-hidden md:hidden"
-                        >
-                            <div className="space-y-1 px-4 pb-3 pt-1">
-                                {links.map((link) => (
-                                    <ResponsiveNavLink
-                                        key={link.ruta}
-                                        href={route(link.ruta)}
-                                        active={esActual(link)}
-                                    >
-                                        {link.nombre}
-                                    </ResponsiveNavLink>
-                                ))}
-                            </div>
-
-                            <div className="border-t border-primario-600 px-4 py-3">
-                                <div className="break-words px-3 pb-2">
-                                    <p className="font-semibold text-white">
-                                        {user.name}
-                                    </p>
-                                    <p className="text-base text-primario-100">
-                                        {user.email}
-                                    </p>
-                                </div>
-
-                                <div className="space-y-1">
-                                    <button
-                                        type="button"
-                                        onClick={cambiarLetra}
-                                        className="flex min-h-12 w-full items-center rounded-lg px-3 py-2.5 text-base font-semibold text-primario-100 hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento-500"
-                                    >
-                                        {textoLetra}
-                                    </button>
-                                    {!instalada && (
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                setAyudaInstalar(true)
-                                            }
-                                            className="flex min-h-12 w-full items-center rounded-lg px-3 py-2.5 text-base font-semibold text-primario-100 hover:bg-primario-700 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento-500"
-                                        >
-                                            Instalar Cotizá
-                                        </button>
-                                    )}
-                                    <ResponsiveNavLink
-                                        href={route('profile.edit')}
-                                        active={route().current('profile.edit')}
-                                    >
-                                        Mi perfil
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink
-                                        method="post"
-                                        href={route('logout')}
-                                        as="button"
-                                    >
-                                        Cerrar sesión
-                                    </ResponsiveNavLink>
-                                </div>
-                            </div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
             </nav>
+
+            <MenuCompleto
+                abierto={menuAbierto}
+                onCerrar={cerrarMenu}
+                links={links.map((link) => ({
+                    ...link,
+                    actual: esActual(link),
+                }))}
+                grande={grande}
+                onLetra={cambiarLetra}
+                onInstalar={
+                    instalada
+                        ? null
+                        : () => {
+                              cerrarMenu();
+                              setAyudaInstalar(true);
+                          }
+                }
+            />
 
             <TransicionPagina>
                 {header && (
-                    <header className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 print:hidden">
+                    <header className="margen-seguro mx-auto max-w-7xl pt-8 print:hidden">
                         {header}
                     </header>
                 )}
 
-                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+                <main className="margen-seguro mx-auto max-w-7xl py-6 print:max-w-none print:p-0">
                     {children}
                 </main>
             </TransicionPagina>

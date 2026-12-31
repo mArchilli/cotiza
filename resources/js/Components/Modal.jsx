@@ -38,7 +38,7 @@ export default function Modal({
                     />
 
                     <div
-                        className={`fixed inset-0 flex justify-center overflow-y-auto ${hoja ? 'pt-4 sm:p-4' : 'p-4'}`}
+                        className={`fixed inset-0 flex justify-center overflow-y-auto pt-[calc(env(safe-area-inset-top)+1rem)] ${hoja ? 'pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:pb-4 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))]' : 'pb-[calc(env(safe-area-inset-bottom)+1rem)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'}`}
                     >
                         {/* La animación va adentro: DialogPanel tiene su propia prop "transition". */}
                         <DialogPanel
@@ -49,7 +49,7 @@ export default function Modal({
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: hoja ? 64 : 12 }}
                                 transition={{ duration: 0.2 }}
-                                className={`overflow-hidden bg-superficie-50 shadow-xl ${hoja ? 'rounded-t-2xl sm:rounded-xl' : 'rounded-xl'}`}
+                                className={`overflow-hidden bg-superficie-50 shadow-xl ${hoja ? 'rounded-t-2xl pb-[env(safe-area-inset-bottom)] sm:rounded-xl sm:pb-0' : 'rounded-xl'}`}
                             >
                                 {children}
                             </motion.div>

@@ -95,6 +95,25 @@ export function formatDia(fecha) {
     return fecha.split('-').reverse().join('/');
 }
 
+const DIAS = [
+    'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado',
+];
+
+/**
+ * "2026-12-31" → "jueves 31 de diciembre de 2026". Devuelve '' si la fecha está
+ * incompleta (mientras se escribe el año, por ejemplo).
+ */
+export function formatDiaLargo(fecha) {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha ?? '');
+    if (!partes || Number(partes[1]) < 1900) return '';
+
+    const [anio, mes, dia] = partes.slice(1).map(Number);
+    // En UTC de punta a punta: la zona horaria no corre el día.
+    const semana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay();
+
+    return `${DIAS[semana]} ${dia} de ${MESES[mes - 1]} de ${anio}`;
+}
+
 /** La fecha de hoy según el dispositivo, como "AAAA-MM-DD". */
 export function hoyISO() {
     const hoy = new Date();

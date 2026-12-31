@@ -7,7 +7,7 @@
  */
 
 // La escribe scripts/pwa.js en cada `npm run build`: no editar a mano.
-const VERSION = '30c248ba2d12';
+const VERSION = '16a70daf6d40';
 const CACHE = `cotiza-${VERSION}`;
 
 // Se guardan al instalar.

@@ -10,6 +10,8 @@
 
     /* Para que el foco no quede tapado por la barra fija de abajo. */
     html {
+        /* --alto-barra la mide AuthenticatedLayout: la barra de arriba queda fija. */
+        scroll-padding-top: calc(var(--alto-barra, 0px) + 0.5rem);
         scroll-padding-bottom: 14rem;
     }
 
@@ -70,6 +72,21 @@
         @apply text-texto-500;
     }
 
+    /* iPhone: el campo de fecha, con su aspecto propio, se sale de la tarjeta. */
+    input[type='date'] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        min-width: 0;
+        text-align: left;
+    }
+
+    input[type='date']::-webkit-date-and-time-value {
+        margin: 0;
+        min-height: 1.5em;
+        text-align: left;
+    }
+
     /* Edge pone su propio ojo en las contraseñas: ya está el nuestro. */
     input::-ms-reveal {
         display: none;
@@ -82,6 +99,38 @@
 }
 
 @layer components {
+    /*
+     * Zonas seguras (notch en horizontal): el margen de siempre o el del
+     * teléfono, el que sea mayor. El fondo del elemento llega hasta el borde.
+     */
+    .margen-seguro {
+        padding-left: max(1rem, env(safe-area-inset-left));
+        padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    @screen sm {
+        .margen-seguro {
+            padding-left: max(1.5rem, env(safe-area-inset-left));
+            padding-right: max(1.5rem, env(safe-area-inset-right));
+        }
+    }
+
+    @screen lg {
+        .margen-seguro {
+            padding-left: max(2rem, env(safe-area-inset-left));
+            padding-right: max(2rem, env(safe-area-inset-right));
+        }
+    }
+
+    /*
+     * Pantallas sin barra superior: pinta la zona de la hora. Con un mínimo,
+     * para que Safari tenga de dónde tomar el color.
+     */
+    .franja-superior {
+        @apply sticky top-0 z-30 w-full bg-primario-800 print:hidden;
+        height: max(env(safe-area-inset-top), 0.375rem);
+    }
+
     /* Enlace suelto (no dentro de una oración): subrayado y fácil de tocar. */
     .enlace {
         @apply inline-flex min-h-12 min-w-12 items-center gap-1 rounded-lg font-bold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500;

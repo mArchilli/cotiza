@@ -291,7 +291,7 @@ export default function Ver({
                 escuela={presupuesto.escuela}
             />
 
-            <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t-2 border-superficie-400 bg-superficie-50 px-4 py-3 shadow-lg sm:mx-0 sm:rounded-t-xl sm:border-x-2">
+            <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t-2 border-superficie-400 bg-superficie-50 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-t-xl sm:border-x-2">
                 <p
                     role="status"
                     className={`text-xs empty:hidden ${estado === 'error' ? 'font-bold text-peligro-700' : 'text-texto-600'}`}

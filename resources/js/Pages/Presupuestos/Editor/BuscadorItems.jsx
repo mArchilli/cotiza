@@ -59,6 +59,8 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
     const [activo, setActivo] = useState(0);
     const [agregando, setAgregando] = useState(false);
     const lista = useRef(null);
+    const raiz = useRef(null);
+    const entrada = useRef(null);
 
     const texto = q.trim();
     const alcanza = texto.length >= MINIMO;
@@ -101,11 +103,79 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
     const visible = abierto && alcanza;
     const palabras = plano(texto).split(/\s+/).filter(Boolean);
 
+    // Los resultados no se cierran al perder el foco (al bajar el teclado del
+    // celular se siguen usando): solo al tocar fuera del buscador. Es "click" y
+    // no "pointerdown" para que desplazar la página no los cierre.
     useEffect(() => {
-        lista.current
-            ?.querySelector('[aria-selected="true"]')
-            ?.scrollIntoView({ block: 'nearest' });
-    }, [activo]);
+        if (!abierto) return;
+
+        const fuera = (e) => {
+            if (!raiz.current.contains(e.target)) setAbierto(false);
+        };
+
+        document.addEventListener('click', fuera, true);
+
+        return () => document.removeEventListener('click', fuera, true);
+    }, [abierto]);
+
+    // Lugar al final de la página para que el buscador pueda subir aunque el
+    // presupuesto esté vacío. Sigue mientras haya resultados a la vista: si se
+    // sacara al bajar el teclado, la página saltaría justo antes del toque.
+    useEffect(() => {
+        if (!abierto || !window.matchMedia('(max-width: 1023px)').matches) {
+            return;
+        }
+
+        document.body.style.paddingBottom = '70vh';
+
+        return () => {
+            document.body.style.paddingBottom = '';
+        };
+    }, [abierto]);
+
+    /** Deja el campo justo debajo de la barra superior. */
+    const subir = () => {
+        const barra = document.querySelector('[data-barra]');
+        const arriba =
+            entrada.current.getBoundingClientRect().top -
+            (barra?.offsetHeight ?? 0) -
+            8;
+
+        window.scrollBy({
+            top: arriba,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+                .matches
+                ? 'auto'
+                : 'smooth',
+        });
+    };
+
+    // Al abrirse el teclado cambia el alto visible: se vuelve a acomodar.
+    useEffect(() => {
+        const vista = window.visualViewport;
+        if (!vista) return;
+
+        let alto = vista.height;
+        const cambio = () => {
+            if (vista.height < alto && document.activeElement?.id === 'buscador') {
+                subir();
+            }
+            alto = vista.height;
+        };
+
+        vista.addEventListener('resize', cambio);
+
+        return () => vista.removeEventListener('resize', cambio);
+    }, []);
+
+    // Después de que la página ya tiene el lugar extra.
+    const enfocado = () => {
+        setAbierto(true);
+
+        if (window.matchMedia('(max-width: 1023px)').matches) {
+            requestAnimationFrame(subir);
+        }
+    };
 
     const agregar = async (item) => {
         if (agregando) return;
@@ -134,28 +204,45 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
 
             if (resultados?.length) {
                 const paso = e.key === 'ArrowDown' ? 1 : -1;
-                setActivo(
-                    (activo + paso + resultados.length) % resultados.length,
-                );
+                const siguiente =
+                    (activo + paso + resultados.length) % resultados.length;
+                setActivo(siguiente);
+                lista.current?.children[siguiente]?.scrollIntoView({
+                    block: 'nearest',
+                });
             }
         } else if (e.key === 'Enter') {
             e.preventDefault();
 
-            if (visible && resultados?.[activo]) agregar(resultados[activo]);
+            // En el celular, "Buscar" del teclado solo lo baja: el ítem se
+            // elige tocándolo. Con teclado de PC, Enter agrega el marcado.
+            if (window.matchMedia('(pointer: coarse)').matches) {
+                e.target.blur();
+            } else if (visible && resultados?.[activo]) {
+                agregar(resultados[activo]);
+            }
         }
     };
 
     return (
-        <div className="relative">
+        <div ref={raiz} className="relative">
             <label htmlFor="buscador" className="block text-lg font-bold">
-                Buscá el ítem por código o por nombre
+                Buscá el ítem por código o por descripción
             </label>
             <p id="ayuda-buscador" className="mb-2 text-texto-600">
                 Escribí al menos 2 letras
             </p>
             <TextInput
+                ref={entrada}
                 id="buscador"
+                // Ni "name" ni "nombre": iPhone ofrece completar con un contacto.
+                name="q-catalogo"
                 type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 role="combobox"
                 aria-expanded={visible}
                 aria-controls="resultados"
@@ -172,8 +259,7 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                     setQ(e.target.value);
                     setAbierto(true);
                 }}
-                onFocus={() => setAbierto(true)}
-                onBlur={() => setAbierto(false)}
+                onFocus={enfocado}
                 onKeyDown={tecla}
                 className="block h-14 w-full !text-xl [&::-webkit-search-cancel-button]:hidden"
             />
@@ -182,7 +268,8 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                     type="button"
                     onClick={() => {
                         setQ('');
-                        document.getElementById('buscador').focus();
+                        setAbierto(false);
+                        entrada.current.focus();
                     }}
                     className="enlace"
                 >
@@ -197,8 +284,6 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.15 }}
-                        // El clic en la lista no le saca el foco al buscador.
-                        onMouseDown={(e) => e.preventDefault()}
                         className="mt-2"
                     >
                         {cargando && (

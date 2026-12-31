@@ -1,3 +1,4 @@
+import CampoFecha from '@/Components/CampoFecha';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import TextInput from '@/Components/TextInput';
@@ -16,19 +17,28 @@ export const valoresDe = (presupuesto = {}) => ({
     fecha: presupuesto.fecha ?? hoyISO(),
 });
 
+function Campo({ campo, ...props }) {
+    const Control = campo === 'date' ? CampoFecha : TextInput;
+
+    return <Control {...props} />;
+}
+
 export default function Formulario({ data, setData, errors }) {
     return (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {campos.map(({ nombre, etiqueta, ancho, ...resto }) => (
-                <div key={nombre} className={ancho ? 'sm:col-span-2' : ''}>
+            {campos.map(({ nombre, etiqueta, ancho, type }) => (
+                <div
+                    key={nombre}
+                    className={`min-w-0 ${ancho ? 'sm:col-span-2' : ''}`}
+                >
                     <InputLabel htmlFor={nombre} value={etiqueta} />
-                    <TextInput
+                    <Campo
+                        campo={type}
                         id={nombre}
                         value={data[nombre]}
                         onChange={(e) => setData(nombre, e.target.value)}
                         className="mt-1 block w-full"
                         required
-                        {...resto}
                     />
                     <InputError message={errors[nombre]} className="mt-2" />
                 </div>

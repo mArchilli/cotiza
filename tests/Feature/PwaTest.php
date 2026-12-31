@@ -69,6 +69,20 @@ test('las pantallas y las páginas de error enlazan el manifest', function (stri
         ->assertSee('<meta name="theme-color"', false);
 })->with(['/login', '/no-existe']);
 
+test('las vistas declaran español de Argentina y llegan hasta las zonas seguras', function (string $ruta) {
+    $this->get($ruta)
+        ->assertSee('<html lang="es-AR">', false)
+        ->assertSee('viewport-fit=cover', false);
+})->with(['/login', '/no-existe']);
+
+test('la página sin conexión también, y la app instalada pinta detrás de la hora', function () {
+    expect(File::get(public_path('offline.html')))
+        ->toContain('<html lang="es-AR">')
+        ->toContain('viewport-fit=cover');
+
+    $this->get('/login')->assertSee('content="black-translucent"', false);
+});
+
 test('lo que ve un usuario logueado no se guarda en el navegador', function () {
     $usuario = User::factory()->create();
     $presupuesto = Presupuesto::factory()->create(['user_id' => $usuario->id]);

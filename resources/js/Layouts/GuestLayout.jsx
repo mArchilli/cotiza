@@ -9,7 +9,10 @@ const claseLogo =
 
 export default function GuestLayout({ children }) {
     return (
-        <div className="flex min-h-screen bg-fondo-50">
+        <div className="flex min-h-screen flex-col bg-fondo-50">
+            <div aria-hidden="true" className="franja-superior lg:hidden" />
+
+            <div className="flex flex-1">
             <aside className="relative hidden w-1/2 flex-col justify-between gap-10 overflow-hidden bg-primario-800 p-12 text-white lg:flex">
                 <PatronGeometrico />
 
@@ -28,7 +31,7 @@ export default function GuestLayout({ children }) {
                 />
             </aside>
 
-            <main className="flex flex-1 flex-col items-center justify-center px-5 py-10">
+            <main className="flex flex-1 flex-col items-center justify-center px-5 py-10 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))]">
                 <TransicionPagina className="w-full max-w-sm">
                     <Link
                         href="/"
@@ -40,6 +43,7 @@ export default function GuestLayout({ children }) {
                     {children}
                 </TransicionPagina>
             </main>
+            </div>
 
             <MensajesFlash />
         </div>

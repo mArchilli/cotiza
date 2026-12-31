@@ -33,7 +33,7 @@ export default function MensajesFlash() {
     return (
         <div
             aria-live="polite"
-            className="pointer-events-none fixed inset-x-4 top-4 z-40 flex justify-center sm:justify-end print:hidden"
+            className="pointer-events-none fixed left-[max(1rem,env(safe-area-inset-left))] right-[max(1rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+1rem)] z-40 flex justify-center sm:justify-end print:hidden"
         >
             <AnimatePresence>
                 {mensaje && (

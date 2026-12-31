@@ -100,7 +100,7 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 - `GET /presupuestos/{presupuesto}/catalogo?q=` (`BuscadorCatalogo`): responde JSON, solo al dueño, con límite de **90 pedidos por minuto** por usuario.
 - Solo partidas, mínimo 2 caracteres, máximo 15. Números y puntos (`12.3`) buscan por **comienzo de código** (el exacto primero); cualquier otra cosa busca en la designación **todas las palabras, en cualquier orden, sin mayúsculas ni tildes** (se compara en PHP para no depender de la base).
 - El precio es el de la versión **de ese presupuesto** (`null` si no tiene) y se marca lo ya agregado.
-- En pantalla (`Editor/BuscadorItems.jsx`): espera **350 ms** sin escribir, desde **2 caracteres**, y **cancela el pedido anterior** (`AbortController`). Flechas, Enter, Esc y clic. Al agregar, el foco va a la cantidad de la fila; si ya estaba, no se duplica y va a la fila existente.
+- En pantalla (`Editor/BuscadorItems.jsx`): espera **350 ms** sin escribir, desde **2 caracteres**, y **cancela el pedido anterior** (`AbortController`). Flechas, Enter, Esc y clic (ver "Buscador de ítems en el celular"). Al agregar, el foco va a la cantidad de la fila; si ya estaba, no se duplica y va a la fila existente.
 
 ### Editor de ítems
 
@@ -348,10 +348,33 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 ### Cómo está resuelto
 
 - **Escala de letra** (`fontSize` en `tailwind.config.js`, en rem): `xs` 16, `sm` 17, `base` 18, `lg` 20, `xl` 22, `2xl` 26, `3xl` 32, `4xl` 38, `5xl` 48, `6xl` 60.
-- **"Letra más grande"** (menú del usuario y menú móvil): pone la raíz al 120 %, se guarda en `localStorage` (`cotiza-letra`) y se aplica antes de pintar (`resources/views/partials/letra.blade.php`).
+- **"Letra más grande"** (menú del usuario y menú a pantalla completa): pone la raíz al 120 %, se guarda en `localStorage` (`cotiza-letra`) y se aplica antes de pintar (`resources/views/partials/letra.blade.php`).
 - `resources/css/app.css` fija el mínimo de 48 px en botones y campos, y evita desbordes en pantallas angostas.
 - Enlaces sueltos: clase `.enlace`. Botones: `PrimaryButton`, `SecondaryButton`, `DangerButton` (ancho completo en celular). Confirmaciones: `ModalConfirmacion`. Hoja desde abajo: `Modal` con `hoja`.
 - Los mensajes flash salen arriba: abajo está la barra del total.
+
+### Zonas seguras y elementos fijos (iPhone)
+
+- Todas las vistas llevan `<html lang="es-AR">` y el viewport con `viewport-fit=cover`.
+- La barra superior es `sticky`, de color sólido `primario-800` (el mismo de `theme-color`), con `padding-top: env(safe-area-inset-top)`. La barra del total lleva `env(safe-area-inset-bottom)`; los costados (notch en horizontal), la clase `.margen-seguro`; las pantallas sin barra, `.franja-superior`.
+- **En elementos `sticky` o `fixed` de la página no van degradados, `backdrop-blur`, transparencias ni sombras.** Safari de iOS 26 ignora `theme-color` y toma el color de lo que está fijo arriba; con transparencias muestra el contenido borroso detrás de la hora. (El velo de los modales es la excepción.)
+- Todo lo nuevo que se pegue a un borde tiene que respetar su zona segura.
+- El alto de la barra superior se publica en `--alto-barra` (para `scroll-padding-top`).
+
+### Campo de fecha
+
+Siempre `Components/CampoFecha.jsx`: no se sale de la tarjeta en iPhone y escribe debajo la fecha en palabras (`formatDiaLargo`), porque el teléfono la muestra en su propio idioma.
+
+### Buscador de ítems en el celular
+
+- Los resultados **no se cierran al perder el foco** (bajar el teclado): solo al elegir un ítem, con Esc, con "Borrar lo escrito" o al tocar fuera. Nada de `onMouseDown` con `preventDefault` ni temporizadores en el `blur`.
+- La tecla "Buscar" del teclado táctil solo lo baja. Con teclado de PC, Enter agrega el marcado.
+- Al enfocar, el campo sube hasta debajo de la barra. Mientras hay resultados (por debajo de 1024 px) la página tiene lugar extra al final. La lista no tiene scroll propio.
+- Ni el `name` ni la etiqueta del campo dicen "name" o "nombre": iPhone ofrece completar con un contacto.
+
+### Menú a pantalla completa
+
+`Components/MenuCompleto.jsx`, por debajo de 1024 px (celular y tablet); desde ahí, barra horizontal. Es un diálogo de Headless UI (foco encerrado, Esc, sin scroll atrás) sobre `primario-950`, y se cierra con "Cerrar" o al navegar. Un link nuevo de la barra se agrega en `AuthenticatedLayout` y aparece en los dos.
 
 ## App instalable (PWA)
 
@@ -519,4 +542,7 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 13 | PDF, compartir y Excel | Hecha |
 | 14 | PWA: app instalable | Hecha |
 | 15 | Deploy | Scripts listos: se da por hecha cuando la primera instalación funcione |
-| 16 | Simplificación visual y de uso (incluye avisar cuando sin conexión falla guardar un formulario o cerrar sesión) | Pendiente |
+| 16a | Arreglos de iPhone (notch, fecha, buscador) y menú a pantalla completa | Hecha, falta probarla en un iPhone |
+| 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Pendiente |
+| 16c | Honorarios del representante técnico | Pendiente |
+| 16d | Avisos sin conexión y cerrar sesión en otros dispositivos al cambiar la contraseña | Pendiente |

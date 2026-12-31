@@ -49,7 +49,7 @@ const offline = `<!DOCTYPE html>
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="${colors.primario[800]}">
 <title>Sin conexión - Cotizá</title>
 <link href="https://fonts.bunny.net/css?family=bricolage-grotesque:600,700|manrope:400,500,600,700&display=swap" rel="stylesheet" crossorigin="anonymous">
@@ -61,10 +61,12 @@ svg { display: block; width: 100%; max-width: 13rem; height: auto; margin: 0 aut
 h1 { margin: 0; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.625rem; line-height: 1.3; }
 p { margin: 0.75rem 0 0; }
 a { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; margin-top: 1.5rem; padding: 0 1.25rem; border-radius: 0.5rem; background: ${colors.acento[600]}; color: ${colors.white}; font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+.franja { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: ${colors.primario[800]}; }
 a:focus-visible { outline: 3px solid ${colors.acento[500]}; outline-offset: 3px; }
 </style>
 </head>
 <body>
+<div class="franja" aria-hidden="true"></div>
 <main>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 186 44" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cotizá">${palabraCompleta.replace(/\s*\n\s*/g, '')}</svg>
 <h1>No hay conexión a internet</h1>

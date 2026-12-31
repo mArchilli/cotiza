@@ -24,7 +24,7 @@
     }
 @endphp
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-AR">
 <head>
     <meta charset="utf-8">
     <title>Presupuesto {{ $documento['etiqueta'] }} - {{ $documento['escuela'] }}</title>
