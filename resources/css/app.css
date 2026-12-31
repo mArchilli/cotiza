@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    /* Lo usa la barra de progreso de Inertia (resources/js/app.jsx). */
+    :root {
+        --color-progreso: theme('colors.acento.500');
+    }
+
+    body {
+        @apply bg-fondo-50 text-texto-900;
+    }
+
+    h1,
+    h2,
+    h3 {
+        @apply font-titulo;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        @apply text-texto-500;
+    }
+
+    /* Foco visible por defecto en todo lo interactivo. */
+    :focus-visible {
+        @apply outline outline-2 outline-offset-2 outline-acento-500;
+    }
+}
