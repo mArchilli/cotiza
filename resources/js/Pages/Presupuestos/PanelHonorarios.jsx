@@ -3,6 +3,7 @@ import InputLabel from '@/Components/InputLabel';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SeccionPlegable from '@/Components/SeccionPlegable';
 import TextInput from '@/Components/TextInput';
+import { esSinRed } from '@/lib/conexion';
 import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
@@ -46,10 +47,11 @@ export default function PanelHonorarios({ id, totalObra, total, honorarios }) {
 
                     setPrueba({
                         pedido,
-                        error:
-                            Object.values(e.response?.data?.errors ?? {})[0]?.[0] ??
-                            e.response?.data?.message ??
-                            'No pudimos hacer la cuenta. Probá de nuevo.',
+                        error: esSinRed(e)
+                            ? 'No se pudo hacer la cuenta porque no hay internet. Revisá la conexión.'
+                            : (Object.values(e.response?.data?.errors ?? {})[0]?.[0] ??
+                              e.response?.data?.message ??
+                              'No pudimos hacer la cuenta. Probá de nuevo.'),
                     });
                 });
         }, 300);

@@ -8,11 +8,13 @@ import { createInertiaApp } from '@inertiajs/react';
 import { MotionConfig } from 'framer-motion';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import { iniciarConexion } from './lib/conexion';
 import { iniciarPwa } from './lib/pwa';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Cotizá';
 
 iniciarPwa();
+iniciarConexion();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,

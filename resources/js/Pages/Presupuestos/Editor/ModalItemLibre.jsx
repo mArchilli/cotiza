@@ -6,6 +6,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Select from '@/Components/Select';
 import TextInput from '@/Components/TextInput';
+import { SIN_GUARDAR } from '@/lib/conexion';
 import { useState } from 'react';
 import { MODOS } from '../modos';
 import { mensajeDe } from './useGuardado';
@@ -178,7 +179,11 @@ export default function ModalItemLibre({
                         </SecondaryButton>
                     )}
                     <PrimaryButton disabled={enviando}>
-                        {ultimo ? 'Agregar' : 'Siguiente'}
+                        {!ultimo
+                            ? 'Siguiente'
+                            : errores.general === SIN_GUARDAR
+                              ? 'Probar de nuevo'
+                              : 'Agregar'}
                     </PrimaryButton>
                 </div>
             </form>

@@ -8,9 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ContratistaRequest;
 use App\Models\User;
 use App\Support\Invitaciones;
+use App\Support\Sesiones;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -112,9 +112,7 @@ class ContratistaController extends Controller
         $this->invitaciones->anular($contratista);
 
         // Si no, al reactivarlo revivirían las sesiones que tenía abiertas.
-        if (config('session.driver') === 'database') {
-            DB::table(config('session.table'))->where('user_id', $contratista->id)->delete();
-        }
+        Sesiones::cerrar($contratista);
 
         return back()->with('exito', 'Desactivamos la cuenta.');
     }

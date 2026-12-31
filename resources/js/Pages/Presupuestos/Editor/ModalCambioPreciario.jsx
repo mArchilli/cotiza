@@ -5,6 +5,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import SeccionPlegable from '@/Components/SeccionPlegable';
 import TextInput from '@/Components/TextInput';
+import { esSinRed } from '@/lib/conexion';
 import { formatMes, formatNumero, formatPesos } from '@/lib/formato';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
@@ -24,12 +25,16 @@ const precio = (valor) => (valor === null ? '—' : formatPesos(valor));
 const conSigno = (valor, texto) => `${Number(valor) > 0 ? '+' : ''}${texto}`;
 
 function mensajeDe(error) {
+    if (esSinRed(error)) {
+        return 'No se pudo armar la vista previa porque no hay internet. Revisá la conexión y tocá Probar de nuevo.';
+    }
+
     const { status, data } = error.response ?? {};
 
     if (status === 422) return Object.values(data.errors ?? {})[0]?.[0];
     if (status === 401 || status === 419) return 'Se venció la sesión. Recargá la página.';
 
-    return 'No pudimos armar la vista previa. Revisá la conexión y volvé a intentar.';
+    return 'No pudimos armar la vista previa. Probá de nuevo.';
 }
 
 function Lista({ items }) {
@@ -217,6 +222,16 @@ function Cambio({ presupuestoId, destino, actualiza, esperarGuardado, onClose })
 
             <div className="mt-3 space-y-3" aria-live="polite">
                 {error && <Aviso tipo="peligro">{error}</Aviso>}
+                {error && !vista && (
+                    <SecondaryButton
+                        onClick={() => {
+                            setError(null);
+                            setIntento((n) => n + 1);
+                        }}
+                    >
+                        Probar de nuevo
+                    </SecondaryButton>
+                )}
                 {vista ? (
                     <Contenido vista={vista} />
                 ) : (

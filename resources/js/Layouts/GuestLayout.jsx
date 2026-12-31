@@ -1,4 +1,5 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import { EnvioFallido, SinConexion } from '@/Components/AvisosConexion';
 import MensajesFlash from '@/Components/MensajesFlash';
 import PatronGeometrico from '@/Components/PatronGeometrico';
 import TransicionPagina from '@/Components/TransicionPagina';
@@ -11,6 +12,8 @@ export default function GuestLayout({ children }) {
     return (
         <div className="flex min-h-screen flex-col bg-fondo-50">
             <div aria-hidden="true" className="franja-superior lg:hidden" />
+
+            <SinConexion className="sticky top-0 z-30" />
 
             <div className="flex flex-1">
             <aside className="relative hidden w-1/2 flex-col justify-between gap-10 overflow-hidden bg-primario-800 p-12 text-white lg:flex">
@@ -48,6 +51,7 @@ export default function GuestLayout({ children }) {
             </div>
 
             <MensajesFlash />
+            <EnvioFallido />
         </div>
     );
 }

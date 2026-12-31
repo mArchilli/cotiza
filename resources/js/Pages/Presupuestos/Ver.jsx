@@ -8,6 +8,7 @@ import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatDia, formatMes, formatPesos } from '@/lib/formato';
 import { Head, Link, router } from '@inertiajs/react';
+import { useConectado } from '@/lib/conexion';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import { useCallback, useRef, useState } from 'react';
@@ -38,6 +39,7 @@ export default function Ver({
     const [modal, setModal] = useState(null);
     const [enfocar, setEnfocar] = useState(null);
     const { estado, enviar, esperar } = useGuardado();
+    const conectado = useConectado();
     const [destino, setDestino] = useState(null);
     const cerrarCambio = useCallback(() => setDestino(null), []);
     const elegirDestino = (id) => setDestino(preciarios.find((p) => p.id === id));
@@ -304,7 +306,9 @@ export default function Ver({
                     role="status"
                     className={`text-xs empty:hidden ${estado === 'error' ? 'font-bold text-peligro-700' : 'text-texto-600'}`}
                 >
-                    {AVISOS[estado]}
+                    {estado === 'error' && !conectado
+                                    ? 'No se pudo guardar porque no hay internet'
+                                    : AVISOS[estado]}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">

@@ -18,7 +18,7 @@ export default function ResetPassword({ token, email, invitacion }) {
         e.preventDefault();
 
         post(route(invitacion ? 'invitacion.guardar' : 'password.store'), {
-            onFinish: () => reset('password', 'password_confirmation'),
+            onError: () => reset('password', 'password_confirmation'),
         });
     };
 

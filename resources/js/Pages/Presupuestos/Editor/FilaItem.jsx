@@ -4,6 +4,7 @@ import ModalConfirmacion from '@/Components/ModalConfirmacion';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import { esSinRed } from '@/lib/conexion';
 import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
 import axios from 'axios';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -41,6 +42,13 @@ export default function FilaItem({
 
     const nombre = item.codigo ?? 'ítem agregado a mano';
 
+    // Sin internet, además del aviso va un botón que repite lo que no salió.
+    const fallo = (error, repetir) =>
+        setErrores({
+            general: mensajeDe(error),
+            repetir: esSinRed(error) ? repetir : null,
+        });
+
     const parchear = (datos) =>
         enviar(() =>
             axios.patch(
@@ -65,7 +73,7 @@ export default function FilaItem({
             cantidad: texto.current,
         }).catch((error) => {
             sucio.current = true;
-            setErrores({ general: mensajeDe(error) });
+            fallo(error, () => ultimoGuardar.current());
         });
     }
 
@@ -121,7 +129,10 @@ export default function FilaItem({
             axios.delete(
                 route('presupuestos.items.destroy', [presupuestoId, item.id]),
             ),
-        ).catch((error) => setErrores({ general: mensajeDe(error) }));
+        ).then(
+            () => setErrores({}),
+            (error) => fallo(error, quitar),
+        );
     };
 
     const darPorRevisado = () =>
@@ -129,7 +140,10 @@ export default function FilaItem({
             axios.post(
                 route('presupuestos.items.revisado', [presupuestoId, item.id]),
             ),
-        ).catch((error) => setErrores({ general: mensajeDe(error) }));
+        ).then(
+            () => setErrores({}),
+            (error) => fallo(error, darPorRevisado),
+        );
 
     const faltaPrecio =
         !item.revisarPrecio &&
@@ -267,6 +281,11 @@ export default function FilaItem({
                 message={errores.general ?? errores.modo_precio}
                 className="relative mt-2"
             />
+            {errores.repetir && (
+                <SecondaryButton onClick={errores.repetir} className="relative mt-2">
+                    Probar de nuevo
+                </SecondaryButton>
+            )}
 
             <HojaPrecio
                 show={abierto === 'precio'}

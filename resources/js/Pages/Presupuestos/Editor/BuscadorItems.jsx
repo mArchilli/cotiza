@@ -1,4 +1,5 @@
 import TextInput from '@/Components/TextInput';
+import { esSinRed, SIN_GUARDAR } from '@/lib/conexion';
 import { formatPesos } from '@/lib/formato';
 import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -54,6 +55,8 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
     const [q, setQ] = useState('');
     const [respuesta, setRespuesta] = useState(null);
     const [fallo, setFallo] = useState('');
+    // El ítem que no se pudo agregar, para que "Probar de nuevo" lo repita.
+    const [sinAgregar, setSinAgregar] = useState(null);
     const [intento, setIntento] = useState(0);
     const [abierto, setAbierto] = useState(false);
     const [activo, setActivo] = useState(0);
@@ -67,6 +70,7 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
 
     useEffect(() => {
         setFallo('');
+        setSinAgregar(null);
 
         if (!alcanza) return;
 
@@ -86,7 +90,9 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                 setFallo(
                     error.response?.status === 429
                         ? 'Estás buscando muy rápido. Esperá un momento.'
-                        : 'No pudimos buscar. Revisá la conexión.',
+                        : esSinRed(error)
+                          ? 'No se pudo buscar porque no hay internet. Revisá la conexión y tocá Probar de nuevo.'
+                          : 'No pudimos buscar. Probá de nuevo.',
                 );
             }
         }, PAUSA_MS);
@@ -181,6 +187,8 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
         if (agregando) return;
 
         setAgregando(true);
+        setFallo('');
+        setSinAgregar(null);
 
         try {
             await onAgregar(item.item_id);
@@ -188,7 +196,12 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
             setRespuesta(null);
             setAbierto(false);
         } catch (error) {
-            setFallo('No pudimos agregar el ítem. Probá de nuevo.');
+            setSinAgregar(item);
+            setFallo(
+                esSinRed(error)
+                    ? SIN_GUARDAR
+                    : 'No pudimos agregar el ítem. Probá de nuevo.',
+            );
         } finally {
             setAgregando(false);
         }
@@ -301,10 +314,14 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                                 {fallo}{' '}
                                 <button
                                     type="button"
-                                    onClick={() => setIntento(intento + 1)}
+                                    onClick={() =>
+                                        sinAgregar
+                                            ? agregar(sinAgregar)
+                                            : setIntento(intento + 1)
+                                    }
                                     className="enlace"
                                 >
-                                    Reintentar
+                                    Probar de nuevo
                                 </button>
                             </p>
                         )}

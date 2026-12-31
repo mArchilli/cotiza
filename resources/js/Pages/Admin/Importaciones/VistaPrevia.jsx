@@ -44,8 +44,6 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
 
     const guardar = (nuevas) => {
         setElegidas(nuevas);
-        setGuardando(true);
-        pendientes.current += 1;
         let guardado = false;
 
         router.patch(
@@ -54,6 +52,12 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
             {
                 preserveState: true,
                 preserveScroll: true,
+                // Acá y no antes: "Probar de nuevo" repite el mismo envío.
+                onStart: () => {
+                    guardado = false;
+                    pendientes.current += 1;
+                    setGuardando(true);
+                },
                 onSuccess: () => {
                     guardado = true;
                     setSinGuardar(false);

@@ -58,9 +58,10 @@ class ExcelPresupuesto
             $this->hoja->getColumnDimension($letra)->setWidth($ancho);
         }
 
-        $this->encabezado($documento);
-        $filaTitulos = $this->titulos();
         $this->conHonorarios = $documento['honorarios'] !== null;
+        $this->encabezado($documento);
+        $this->resumen($documento);
+        $filaTitulos = $this->titulos();
         array_map($this->rubro(...), $documento['rubros']);
         $this->pie($documento, $aprobadoEl);
         $this->impresion($filaTitulos);
@@ -118,6 +119,31 @@ class ExcelPresupuesto
         $this->fila++;
     }
 
+    /** Los totales arriba: en la primera hoja aunque el bloque del final quede partido. */
+    private function resumen(array $documento): void
+    {
+        // Igual que al final: sin honorarios es un solo "Total".
+        if ($this->conHonorarios) {
+            $this->parcial('Total de obra', $documento['totalObra']);
+            $this->honorarios($documento);
+        }
+        $this->parcial($this->conHonorarios ? 'Total general' : 'Total', $documento['total']);
+        $this->fila++;
+    }
+
+    private function honorarios(array $documento): void
+    {
+        if (! $this->conHonorarios) {
+            return;
+        }
+
+        $porcentaje = $documento['honorarios']['porcentaje'];
+        $this->parcial(
+            'Honorarios del representante técnico'.($porcentaje === null ? '' : ' ('.Formato::cantidad($porcentaje).' %)'),
+            $documento['honorarios']['importe'],
+        );
+    }
+
     private function titulos(): int
     {
         foreach (self::COLUMNAS as $letra => [$titulo]) {
@@ -169,13 +195,10 @@ class ExcelPresupuesto
     private function pie(array $documento, string $aprobadoEl): void
     {
         $this->fila++;
+        // De acá al total en letras, sin filas vacías en el medio.
         if ($this->conHonorarios) {
-            $porcentaje = $documento['honorarios']['porcentaje'];
             $this->parcial('Total de obra', $documento['totalObra']);
-            $this->parcial(
-                'Honorarios del representante técnico'.($porcentaje === null ? '' : ' ('.Formato::cantidad($porcentaje).' %)'),
-                $documento['honorarios']['importe'],
-            );
+            $this->honorarios($documento);
         }
 
         $this->texto('A', $this->conHonorarios ? 'Total general' : 'Total');

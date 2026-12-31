@@ -2,6 +2,7 @@ import PrimaryButton, { claseBotonPrimario } from '@/Components/PrimaryButton';
 import SecondaryButton, {
     claseBotonSecundario,
 } from '@/Components/SecondaryButton';
+import { esSinRed } from '@/lib/conexion';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 
@@ -65,7 +66,9 @@ export default function Exportar({ presupuesto }) {
                 );
             })
             .catch((error) => {
-                if (!axios.isCancel(error)) setPdf({ estado: 'error' });
+                if (!axios.isCancel(error)) {
+                    setPdf({ estado: 'error', sinRed: esSinRed(error) });
+                }
             });
 
         return () => control.abort();
@@ -100,8 +103,9 @@ export default function Exportar({ presupuesto }) {
                                     role="alert"
                                     className="font-bold text-peligro-700"
                                 >
-                                    No pudimos preparar el PDF. Revisá tu
-                                    conexión.
+                                    {pdf.sinRed
+                                        ? 'No se pudo preparar el PDF porque no hay internet. Revisá la conexión y tocá Probar de nuevo.'
+                                        : 'No pudimos preparar el PDF. Probá de nuevo.'}
                                 </p>
                                 <PrimaryButton
                                     type="button"

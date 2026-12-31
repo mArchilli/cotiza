@@ -31,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
             NoGuardarEnCache::class,
         ]);
 
+        // Una sesión abierta con la contraseña anterior deja de servir.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             CerrarSesionSiInactivo::class,
             HandleInertiaRequests::class,

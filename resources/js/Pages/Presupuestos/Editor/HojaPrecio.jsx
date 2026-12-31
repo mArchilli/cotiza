@@ -3,6 +3,7 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import { SIN_GUARDAR } from '@/lib/conexion';
 import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
 import { useState } from 'react';
 import { MODOS } from '../modos';
@@ -136,7 +137,9 @@ function Formulario({ item, onGuardar, onClose }) {
 
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <SecondaryButton onClick={onClose}>Volver sin cambiar</SecondaryButton>
-                <PrimaryButton disabled={guardando}>Listo</PrimaryButton>
+                <PrimaryButton disabled={guardando}>
+                    {error === SIN_GUARDAR ? 'Probar de nuevo' : 'Listo'}
+                </PrimaryButton>
             </div>
         </form>
     );

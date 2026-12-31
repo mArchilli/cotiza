@@ -232,6 +232,7 @@ Con un monto fijo de $ 150.000,00 en lugar del porcentaje, el total general es $
 - **Importes, subtotales y total van como valores, no como fórmulas.** Con ajuste, el unitario mostrado es importe / cantidad redondeado: una fórmula daría centavos distintos del documento aprobado. Coincide al centavo con el PDF.
 - Todo el texto se escribe como texto: una designación que empiece con "=" no es una fórmula.
 - Al pie: "Importes según presupuesto aprobado el <fecha>".
+- **Los totales van dos veces:** un resumen debajo del encabezado (así se ve en la primera hoja) y el bloque del final, en filas seguidas. Con honorarios, "Total de obra", "Honorarios…" y "Total general"; sin honorarios, solo "Total". El PDF no lleva el resumen.
 
 **Compartir** (`Pages/Presupuestos/Exportar.jsx`, en la ficha y la vista previa de un aprobado):
 
@@ -420,7 +421,18 @@ Siempre `Components/CampoFecha.jsx`: no se sale de la tarjeta en iPhone y escrib
 
 ## App instalable (PWA)
 
-Cotizá se instala en el celular o la PC y se abre como una app. **No funciona sin conexión**: sin internet solo muestra un aviso.
+Cotizá se instala en el celular o la PC y se abre como una app. **No funciona sin conexión**: sin internet solo avisa.
+
+### Avisos sin conexión (con la app ya abierta)
+
+Textos y lógica en `resources/js/lib/conexion.js`; lo visible, en `Components/AvisosConexion.jsx` (incluido en los dos layouts).
+
+- **Aviso fijo** debajo de la barra mientras el navegador está sin conexión (eventos `online` y `offline`).
+- **Envíos de Inertia** (todo lo que no es GET): `iniciarConexion()` envuelve `router.visit`, así que no hay que hacer nada en cada formulario. Si no hay respuesta del servidor, sale una ventana con "Probar de nuevo", que repite ese mismo envío con sus opciones. Al cerrar sesión, en cambio, explica que la sesión sigue abierta.
+- **Lo escrito no se borra:** en un envío no usar `onFinish` para vaciar campos (corre también sin internet); usar `onSuccess` u `onError`. Como el envío puede repetirse, lo que se cuente por envío va en `onStart`.
+- **Pedidos JSON** (ítems, búsqueda, cuentas de prueba, PDF): cada pantalla muestra el error en su lugar, con los mismos textos (`esSinRed`, `SIN_GUARDAR`).
+- Si la conexión se cortó después de que el servidor recibió el envío, "Probar de nuevo" lo manda otra vez (un alta o una copia podría quedar duplicada).
+- Para probarlo con DevTools en "Offline": el service worker sigue teniendo red, así que un cambio de pantalla puede cargar igual.
 
 ### Qué genera cada cosa
 
@@ -465,7 +477,9 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 
 - **"Recordarme"** (sin marcar por defecto): cookie de 400 días, `HttpOnly` y, en producción, `Secure`. **Sin marcarla, cerrar el navegador cierra la sesión** (`SESSION_EXPIRE_ON_CLOSE`, por defecto `true`); algunos celulares restauran igual la sesión al reabrir, y ahí vence a las 2 horas.
 - Cerrar sesión cambia el `remember_token`: anula "Recordarme" **en todos los dispositivos** de esa cuenta.
-- Cambiar la contraseña desde el perfil **no** cierra otros dispositivos.
+- **Cambiar la contraseña desde el perfil cierra los otros dispositivos:** cambia el `remember_token`, `Auth::logoutOtherDevices` renueva la cookie de "Recordarme" de este y `App\Support\Sesiones` borra las otras filas de `sessions`. La sesión actual sigue abierta.
+- **Restablecerla** ("Olvidé mi contraseña" o invitación) cierra **todas** las sesiones de la cuenta.
+- El middleware `AuthenticateSession` (`bootstrap/app.php`) corta cualquier sesión abierta con una contraseña anterior, también si se cambió por consola.
 - **Sesión vencida con la pantalla abierta** (`resources/js/lib/sesion.js`): ante un 419 se pide un token nuevo (`/sanctum/csrf-cookie`) y se repite el pedido; con "Recordarme" sigue solo, sin él va al ingreso.
 - **Olvido de contraseña:** con `COTIZA_CORREO_ACTIVO=false` (por defecto) no hay recuperación por correo. Un contratista la recupera con el superadmin: **Contratistas → la cuenta → Reenviar invitación**, y se le pasa el enlace. El superadmin no tiene cómo desde la app (hace falta la consola del servidor).
 - Los campos de contraseña usan siempre `Components/CampoContrasena.jsx` (botón para verla; al enviar vuelve a ocultarse).
@@ -588,4 +602,4 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 16a | Arreglos de iPhone (notch, fecha, buscador) y menú a pantalla completa | Hecha, falta probarla en un iPhone |
 | 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Hecha |
 | 16c | Honorarios del representante técnico y datos del emisor fijos al aprobar | Hecha |
-| 16d | Avisos sin conexión y cerrar sesión en otros dispositivos al cambiar la contraseña | Pendiente |
+| 16d | Avisos sin conexión, cierre de otras sesiones al cambiar la contraseña y totales juntos en el Excel | Hecha |

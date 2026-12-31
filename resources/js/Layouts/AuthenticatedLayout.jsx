@@ -1,4 +1,5 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
+import { EnvioFallido, SinConexion } from '@/Components/AvisosConexion';
 import Dropdown from '@/Components/Dropdown';
 import MensajesFlash from '@/Components/MensajesFlash';
 import MenuCompleto from '@/Components/MenuCompleto';
@@ -177,6 +178,9 @@ export default function AuthenticatedLayout({ header, children }) {
                         </NavLink>
                     ))}
                 </div>
+
+                {/* Dentro de la barra: queda fijo debajo y entra en --alto-barra. */}
+                <SinConexion />
             </nav>
 
             <MenuCompleto
@@ -211,6 +215,7 @@ export default function AuthenticatedLayout({ header, children }) {
             </TransicionPagina>
 
             <MensajesFlash />
+            <EnvioFallido />
 
             <ModalInstalar
                 show={ayudaInstalar}

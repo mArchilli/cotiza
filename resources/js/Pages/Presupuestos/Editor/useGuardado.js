@@ -1,8 +1,11 @@
+import { esSinRed, SIN_GUARDAR } from '@/lib/conexion';
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Primer mensaje que se le puede mostrar a la persona. */
 export function mensajeDe(error) {
+    if (esSinRed(error)) return SIN_GUARDAR;
+
     const { status, data } = error.response ?? {};
 
     if (status === 422) return Object.values(data.errors ?? {})[0]?.[0];
