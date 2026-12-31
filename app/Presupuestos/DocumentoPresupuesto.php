@@ -22,8 +22,10 @@ class DocumentoPresupuesto
     {
         $presupuesto->loadMissing('usuario', 'preciario', 'version');
         $items = $this->ficha->enOrden($presupuesto->items()->with('rubro')->get());
+        $manual = $presupuesto->esManual();
 
-        $rubros = $items
+        // A mano no hay rubros: una lista numerada.
+        $rubros = $manual ? [] : $items
             ->groupBy(fn (PresupuestoItem $item) => $item->rubro_id ?? 0)
             ->map(fn ($grupo) => [
                 'id' => $grupo->first()->rubro_id ?? 0,
@@ -34,6 +36,10 @@ class DocumentoPresupuesto
             ])
             ->values()
             ->all();
+
+        $lista = $manual
+            ? $items->map(fn (PresupuestoItem $item, int $i) => ['numero' => $i + 1] + $this->fila($item))->all()
+            : [];
 
         $incidencias = self::incidencias(array_column($rubros, 'subtotal'), $presupuesto->total_obra);
         $emisor = $presupuesto->emisor();
@@ -49,8 +55,10 @@ class DocumentoPresupuesto
             'direccion' => $presupuesto->direccion_establecimiento,
             'plazoObra' => $presupuesto->plazo_obra,
             'fecha' => $presupuesto->fecha->toDateString(),
-            'preciario' => $presupuesto->preciario->nombre,
-            'mesBase' => $presupuesto->version->mes_base->toDateString(),
+            'manual' => $manual,
+            'preciario' => $presupuesto->preciario?->nombre,
+            'mesBase' => $presupuesto->version?->mes_base->toDateString(),
+            'items' => $lista,
             'rubros' => array_map(fn (array $rubro, string $incidencia) => [...$rubro, 'incidencia' => $incidencia], $rubros, $incidencias),
             'totalObra' => $presupuesto->total_obra,
             'honorarios' => $this->honorarios($presupuesto),
@@ -117,7 +125,7 @@ class DocumentoPresupuesto
         // Sin ajuste se muestra el unitario tal cual; con ajuste, el que sale del importe final.
         $unitario = match (true) {
             $sinAjuste && $item->modo_precio !== ModoPrecio::TotalManual => $item->precioUnitario(),
-            $tieneCantidad => bcadd(bcdiv($item->importe_final, $item->cantidad, 6), '0.005', 2),
+            $tieneCantidad => FichaPresupuesto::porUnidad($item->importe_final, $item->cantidad),
             default => null,
         };
 

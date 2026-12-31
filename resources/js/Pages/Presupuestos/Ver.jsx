@@ -2,30 +2,21 @@ import Aviso from '@/Components/Aviso';
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import GuiaPasos from '@/Components/GuiaPasos';
 import Importe from '@/Components/Importe';
-import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
-import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { formatDia, formatMes, formatPesos } from '@/lib/formato';
-import { Head, Link, router } from '@inertiajs/react';
-import { useConectado } from '@/lib/conexion';
+import { formatMes } from '@/lib/formato';
+import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import BarraTotal from './Editor/BarraTotal';
 import BuscadorItems from './Editor/BuscadorItems';
+import DatosPresupuesto from './Editor/DatosPresupuesto';
 import FilaItem, { columnas } from './Editor/FilaItem';
 import ModalCambioPreciario from './Editor/ModalCambioPreciario';
 import ModalItemLibre from './Editor/ModalItemLibre';
-import ModalTerminar, { problemasDe } from './Editor/ModalTerminar';
 import useGuardado from './Editor/useGuardado';
 import OtrasOpciones from './OtrasOpciones';
-import { textoAjuste } from './PanelAjuste';
-
-const AVISOS = {
-    guardando: 'Guardando…',
-    guardado: 'Guardado ✓',
-    error: 'No se pudo guardar, probá de nuevo',
-};
 
 export default function Ver({
     presupuesto,
@@ -39,37 +30,9 @@ export default function Ver({
     const [modal, setModal] = useState(null);
     const [enfocar, setEnfocar] = useState(null);
     const { estado, enviar, esperar } = useGuardado();
-    const conectado = useConectado();
     const [destino, setDestino] = useState(null);
     const cerrarCambio = useCallback(() => setDestino(null), []);
     const elegirDestino = (id) => setDestino(preciarios.find((p) => p.id === id));
-    const [terminando, setTerminando] = useState(false);
-    // Después de esperar al guardado hay que mirar lo último, no lo del clic.
-    const ultimo = useRef({});
-    ultimo.current = { rubros, estado };
-
-    const vistaPrevia = () =>
-        router.visit(route('presupuestos.vista-previa', presupuesto.id));
-
-    const terminar = async () => {
-        setTerminando(true);
-        await esperar();
-        // Un instante para que la pantalla reciba la última respuesta.
-        await new Promise((r) => setTimeout(r, 50));
-        setTerminando(false);
-
-        const { rubros: actuales, estado: guardado } = ultimo.current;
-
-        if (
-            actuales.length === 0 ||
-            guardado === 'error' ||
-            problemasDe(actuales).length > 0
-        ) {
-            setModal('terminar');
-        } else {
-            vistaPrevia();
-        }
-    };
 
     const irAlItem = (id, campo) => {
         setModal(null);
@@ -128,36 +91,7 @@ export default function Ver({
                 </Aviso>
             )}
 
-            <Tarjeta>
-                <dl className="grid gap-4 sm:grid-cols-3">
-                    {[
-                        ['Escuela', presupuesto.escuela],
-                        ['Localidad', presupuesto.localidad],
-                        ['Fecha', formatDia(presupuesto.fecha)],
-                        // Los opcionales, solo si están cargados.
-                        ...[
-                            [
-                                'Dirección del establecimiento',
-                                presupuesto.direccion_establecimiento,
-                            ],
-                            ['Plazo de obra', presupuesto.plazo_obra],
-                        ].filter(([, valor]) => valor),
-                    ].map(([nombre, valor]) => (
-                        <div key={nombre} className="min-w-0">
-                            <dt className="text-texto-600">{nombre}</dt>
-                            <dd className="break-words text-lg font-bold">
-                                {valor || '—'}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
-                <Link
-                    href={route('presupuestos.edit', presupuesto.id)}
-                    className="enlace mt-2"
-                >
-                    Editar datos
-                </Link>
-
+            <DatosPresupuesto presupuesto={presupuesto}>
                 <div className="mt-4 border-t border-superficie-300 pt-4">
                     <p>
                         Estás usando los precios de{' '}
@@ -194,7 +128,7 @@ export default function Ver({
                         })}
                     </div>
                 </div>
-            </Tarjeta>
+            </DatosPresupuesto>
 
             <h2 className="mt-8 text-2xl font-bold">Ítems</h2>
 
@@ -301,71 +235,13 @@ export default function Ver({
                 escuela={presupuesto.escuela}
             />
 
-            <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t-2 border-superficie-400 bg-superficie-50 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-t-xl sm:border-x-2">
-                <p
-                    role="status"
-                    className={`text-xs empty:hidden ${estado === 'error' ? 'font-bold text-peligro-700' : 'text-texto-600'}`}
-                >
-                    {estado === 'error' && !conectado
-                                    ? 'No se pudo guardar porque no hay internet'
-                                    : AVISOS[estado]}
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                        {totales.ajusteTipo && (
-                            <p className="flex flex-wrap items-center gap-x-3 text-xs tabular-nums text-texto-600">
-                                {textoAjuste(
-                                    {
-                                        tipo: totales.ajusteTipo,
-                                        valor: totales.ajusteValor,
-                                    },
-                                    Number(totales.honorarios) > 0,
-                                )}
-                                <Link
-                                    href={route(
-                                        'presupuestos.vista-previa',
-                                        presupuesto.id,
-                                    )}
-                                    className="enlace"
-                                >
-                                    Cambiar en la vista previa
-                                </Link>
-                            </p>
-                        )}
-                        <p className="flex flex-wrap items-baseline justify-between gap-x-3 sm:justify-start">
-                            <span className="text-lg font-bold">Total</span>
-                            <span className="break-all text-2xl font-bold tabular-nums text-acento-700 sm:text-3xl">
-                                {formatPesos(totales.total)}
-                            </span>
-                        </p>
-                        {Number(totales.honorarios) > 0 && (
-                            <p className="text-xs tabular-nums text-texto-600">
-                                Incluye honorarios del representante técnico:{' '}
-                                <span className="whitespace-nowrap">
-                                    {formatPesos(totales.honorarios)}
-                                </span>
-                            </p>
-                        )}
-                    </div>
-                    <PrimaryButton
-                        type="button"
-                        disabled={terminando}
-                        onClick={terminar}
-                        className="!text-lg"
-                    >
-                        Terminar presupuesto
-                    </PrimaryButton>
-                </div>
-            </div>
-
-            <ModalTerminar
-                show={modal === 'terminar'}
-                problemas={problemasDe(rubros)}
-                vacio={rubros.length === 0}
-                sinGuardar={estado === 'error'}
+            <BarraTotal
+                presupuestoId={presupuesto.id}
+                totales={totales}
+                rubros={rubros}
+                estado={estado}
+                esperar={esperar}
                 onIr={irAlItem}
-                onSeguir={vistaPrevia}
-                onClose={() => setModal(null)}
             />
 
             <ModalCambioPreciario

@@ -24,7 +24,7 @@ export default function VistaPrevia({
     const [confirmar, setConfirmar] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const aprobado = !!presupuesto.aprobadoAt;
-    const vacio = documento.rubros.length === 0;
+    const vacio = (documento.manual ? documento.items : documento.rubros).length === 0;
     const ficha = route('presupuestos.show', presupuesto.id);
 
     const aprobar = () =>

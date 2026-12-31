@@ -10,7 +10,7 @@
         'Localidad' => $documento['localidad'],
         'Fecha' => Formato::dia($documento['fecha']),
         'Plazo de obra' => $documento['plazoObra'],
-        'Precios' => $documento['preciario'].', mes base '.Formato::mes($documento['mesBase']),
+        'Precios' => $documento['manual'] ? null : $documento['preciario'].', mes base '.Formato::mes($documento['mesBase']),
     ]);
 
     // Con honorarios, la incidencia es sobre el total de obra, no sobre el general.
@@ -20,11 +20,16 @@
     $propio = $documento['colores'];
 
     // Anchos de columna, en %. Los usan la tabla y los bloques que no se cortan.
-    $anchos = [10, 33, 8, 10, 19, 20];
+    $manual = $documento['manual'];
+    $anchos = $manual ? [7, 36, 9, 11, 18, 19] : [10, 33, 8, 10, 19, 20];
+    $titulos = [$manual ? 'N°' : 'Código', $manual ? 'Descripción' : 'Designación', 'Unidad', 'Cantidad', 'Precio unitario', 'Importe'];
+
+    // A mano no hay rubros: cada ítem es una fila, numerada donde va el código.
+    $sueltos = array_map(fn (array $item) => [['item', ['codigo' => (string) $item['numero']] + $item]], $documento['items']);
 
     // El título del rubro viaja con su primer ítem y el subtotal con el último,
     // para que al cambiar de hoja ninguno quede solo.
-    $bloques = [];
+    $bloques = $sueltos;
     foreach ($documento['rubros'] as $rubro) {
         $filas = array_map(fn (array $item) => [['item', $item]], $rubro['items']);
         array_unshift($filas[0], ['rubro', $rubro]);
@@ -87,7 +92,7 @@
     <table class="items">
         <thead>
             <tr>
-                @foreach (['Código', 'Designación', 'Unidad', 'Cantidad', 'Precio unitario', 'Importe'] as $i => $titulo)
+                @foreach ($titulos as $i => $titulo)
                     <th class="{{ $i > 2 ? 'derecha' : '' }}" style="width: {{ $anchos[$i] }}%">{{ $titulo }}</th>
                 @endforeach
             </tr>

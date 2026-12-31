@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ModoPrecio;
 use App\Enums\TipoItem;
+use App\Http\Requests\Presupuestos\ItemManualRequest;
 use App\Http\Requests\Presupuestos\ItemRequest;
 use App\Models\Item;
 use App\Models\Presupuesto;
@@ -47,6 +49,31 @@ class PresupuestoItemController extends Controller
         $fila = $this->editor->agregarLibre($presupuesto, $request->validated());
 
         return $this->respuesta($presupuesto, ['fila' => $fila->id, 'existente' => false]);
+    }
+
+    public function agregarManual(ItemManualRequest $request, Presupuesto $presupuesto): JsonResponse
+    {
+        Gate::authorize('update', $presupuesto);
+        $fila = $this->editor->agregarLibre($presupuesto, $request->validated() + ['modo_precio' => ModoPrecio::TotalManual]);
+
+        return $this->respuesta($presupuesto, ['fila' => $fila->id, 'existente' => false]);
+    }
+
+    public function actualizarManual(ItemManualRequest $request, Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse
+    {
+        Gate::authorize('update', $presupuesto);
+        $this->editor->actualizar($presupuesto, $item, $request->validated() + ['modo_precio' => ModoPrecio::TotalManual->value]);
+
+        return $this->respuesta($presupuesto);
+    }
+
+    public function mover(Request $request, Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse
+    {
+        Gate::authorize('update', $presupuesto);
+        $datos = $request->validate(['posicion' => ['required', 'integer', 'min:1']], attributes: ['posicion' => 'posición']);
+        $this->editor->mover($presupuesto, $item, (int) $datos['posicion']);
+
+        return $this->respuesta($presupuesto);
     }
 
     public function update(ItemRequest $request, Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse

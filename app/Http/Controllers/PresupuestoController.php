@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoPresupuesto;
+use App\Enums\ModoPresupuesto;
 use App\Exportacion\NombreArchivo;
 use App\Http\Requests\PresupuestoRequest;
 use App\Models\Preciario;
@@ -22,6 +23,8 @@ use Inertia\Response;
 
 class PresupuestoController extends Controller
 {
+    private const A_MANO = 'a-mano';
+
     public function index(Request $request): Response
     {
         $buscar = $request->string('buscar')->trim()->toString();
@@ -29,6 +32,8 @@ class PresupuestoController extends Controller
         $preciarios = Preciario::orderBy('orden')->get(['id', 'nombre', 'slug']);
         $elegido = $preciarios->firstWhere('slug', $preciario);
         $estado = EstadoPresupuesto::tryFrom($request->string('estado')->toString());
+        // En el filtro, "A mano" va junto a los preciarios.
+        $aMano = $preciario === self::A_MANO;
 
         $presupuestos = Presupuesto::query()
             ->where('user_id', $request->user()->id)
@@ -36,6 +41,7 @@ class PresupuestoController extends Controller
                 ->whereLike('escuela', "%{$buscar}%")
                 ->orWhereLike('localidad', "%{$buscar}%")))
             ->when($elegido, fn ($consulta) => $consulta->where('preciario_id', $elegido->id))
+            ->when($aMano, fn ($consulta) => $consulta->where('modo', ModoPresupuesto::Manual))
             ->when($estado, fn ($consulta) => $consulta->where('estado', $estado))
             ->with('preciario')
             ->latest('updated_at')
@@ -47,7 +53,7 @@ class PresupuestoController extends Controller
         return Inertia::render('Presupuestos/Index', [
             'presupuestos' => $presupuestos,
             'preciarios' => $preciarios,
-            'filtros' => ['buscar' => $buscar, 'preciario' => $elegido?->slug ?? '', 'estado' => $estado?->value ?? ''],
+            'filtros' => ['buscar' => $buscar, 'preciario' => $aMano ? self::A_MANO : ($elegido?->slug ?? ''), 'estado' => $estado?->value ?? ''],
         ]);
     }
 
@@ -66,7 +72,8 @@ class PresupuestoController extends Controller
     public function store(PresupuestoRequest $request, GestorPresupuestos $gestor): RedirectResponse
     {
         $datos = $request->validated();
-        $preciario = Preciario::findOrFail($datos['preciario_id']);
+        // A mano, la validación descarta el preciario.
+        $preciario = isset($datos['preciario_id']) ? Preciario::findOrFail($datos['preciario_id']) : null;
         $presupuesto = $gestor->crear($request->user(), $preciario, $datos);
 
         return redirect()->route('presupuestos.show', $presupuesto)->with('exito', 'Creamos el presupuesto.');
@@ -79,6 +86,14 @@ class PresupuestoController extends Controller
         // Aprobado: la ficha es de solo lectura.
         if ($presupuesto->estaAprobado()) {
             return Inertia::render('Presupuestos/Aprobado', $this->paraDocumento($presupuesto, $documento));
+        }
+
+        if ($presupuesto->esManual()) {
+            return Inertia::render('Presupuestos/VerManual', [
+                'presupuesto' => [...$this->encabezado($presupuesto), 'etiqueta' => $presupuesto->etiqueta()],
+                ...$ficha->armar($presupuesto),
+                'unidades' => NormalizadorUnidad::CONOCIDAS,
+            ]);
         }
 
         $presupuesto->load('preciario', 'version');
@@ -122,8 +137,9 @@ class PresupuestoController extends Controller
             'presupuesto' => [
                 ...$this->encabezado($presupuesto),
                 'etiqueta' => $presupuesto->etiqueta(),
-                'preciario' => $presupuesto->preciario->nombre,
-                'mesBase' => $presupuesto->version->mes_base->toDateString(),
+                // Null en los cargados a mano.
+                'preciario' => $presupuesto->preciario?->nombre,
+                'mesBase' => $presupuesto->version?->mes_base->toDateString(),
             ],
         ]);
     }
@@ -195,8 +211,9 @@ class PresupuestoController extends Controller
             'escuela' => $presupuesto->escuela,
             'localidad' => $presupuesto->localidad,
             'fecha' => $presupuesto->fecha->toDateString(),
-            'preciario' => $presupuesto->preciario->nombre,
-            'preciarioSlug' => $presupuesto->preciario->slug,
+            'manual' => $presupuesto->esManual(),
+            'preciario' => $presupuesto->preciario?->nombre,
+            'preciarioSlug' => $presupuesto->preciario?->slug,
             'total' => $presupuesto->total,
             'estado' => $presupuesto->estado->value,
             'modificado' => $presupuesto->updated_at->toIso8601String(),

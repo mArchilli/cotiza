@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ModoPresupuesto;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PresupuestoRequest extends FormRequest
 {
@@ -16,9 +18,10 @@ class PresupuestoRequest extends FormRequest
             'plazo_obra' => ['nullable', 'string', 'max:100'],
         ];
 
-        // El preciario se elige al crear; al editar no se cambia.
+        // El modo y el preciario se eligen al crear; al editar no se cambian.
         if ($this->routeIs('presupuestos.store')) {
-            $reglas['preciario_id'] = ['required', 'integer', 'exists:preciarios,id'];
+            $reglas['modo'] = ['sometimes', Rule::enum(ModoPresupuesto::class)];
+            $reglas['preciario_id'] = ['exclude_if:modo,manual', 'required', 'integer', 'exists:preciarios,id'];
         }
 
         return $reglas;

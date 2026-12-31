@@ -36,6 +36,8 @@ class ExcelPresupuesto
 
     private bool $conHonorarios = false;
 
+    private bool $manual = false;
+
     /** @var array<string, string> nombre => "AARRGGBB" */
     private array $colores;
 
@@ -59,10 +61,12 @@ class ExcelPresupuesto
         }
 
         $this->conHonorarios = $documento['honorarios'] !== null;
+        $this->manual = $documento['manual'];
         $this->encabezado($documento);
         $this->resumen($documento);
         $filaTitulos = $this->titulos();
         array_map($this->rubro(...), $documento['rubros']);
+        array_map($this->item(...), $documento['items']);
         $this->pie($documento, $aprobadoEl);
         $this->impresion($filaTitulos);
 
@@ -93,7 +97,7 @@ class ExcelPresupuesto
             'Fecha' => Formato::dia($documento['fecha']),
             'Plazo de obra' => $documento['plazoObra'],
             'Preciario' => $documento['preciario'],
-            'Mes base' => Formato::mes($documento['mesBase']),
+            'Mes base' => $this->manual ? null : Formato::mes($documento['mesBase']),
         ]);
 
         foreach ($datos as $nombre => $valor) {
@@ -146,8 +150,11 @@ class ExcelPresupuesto
 
     private function titulos(): int
     {
+        // A mano, las dos primeras son el número y la descripción.
+        $propios = $this->manual ? ['A' => 'N°', 'B' => 'Descripción'] : [];
+
         foreach (self::COLUMNAS as $letra => [$titulo]) {
-            $this->texto($letra, $titulo);
+            $this->texto($letra, $propios[$letra] ?? $titulo);
         }
 
         $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
@@ -171,17 +178,7 @@ class ExcelPresupuesto
         $this->linea('principal');
         $this->fila++;
 
-        foreach ($rubro['items'] as $item) {
-            $this->texto('A', (string) $item['codigo']);
-            $this->texto('B', $item['designacion']);
-            $this->texto('C', (string) $item['unidad']);
-            $this->cantidad('D', $item['cantidad']);
-            $this->importe('E', $item['precioUnitario']);
-            $this->importe('F', $item['importe']);
-            $this->hoja->getStyle("B{$this->fila}")->getAlignment()->setWrapText(true);
-            $this->linea('bordeSuave');
-            $this->fila++;
-        }
+        array_map($this->item(...), $rubro['items']);
 
         $this->texto('B', 'Subtotal del rubro');
         $this->texto('D', 'Incidencia');
@@ -189,6 +186,25 @@ class ExcelPresupuesto
         $this->importe('F', $rubro['subtotal']);
         $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true);
         $this->linea('principal');
+        $this->fila++;
+    }
+
+    private function item(array $item): void
+    {
+        if ($this->manual) {
+            $this->numero('A', (string) $item['numero'], '0');
+            $this->hoja->getStyle("A{$this->fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        } else {
+            $this->texto('A', (string) $item['codigo']);
+        }
+
+        $this->texto('B', $item['designacion']);
+        $this->texto('C', (string) $item['unidad']);
+        $this->cantidad('D', $item['cantidad']);
+        $this->importe('E', $item['precioUnitario']);
+        $this->importe('F', $item['importe']);
+        $this->hoja->getStyle("B{$this->fila}")->getAlignment()->setWrapText(true);
+        $this->linea('bordeSuave');
         $this->fila++;
     }
 

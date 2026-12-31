@@ -57,6 +57,16 @@ class FichaPresupuesto
         ])->values();
     }
 
+    /** Importe / cantidad a 2 decimales (la mitad hacia arriba); null sin cantidad. */
+    public static function porUnidad(?string $importe, ?string $cantidad): ?string
+    {
+        if ($importe === null || $cantidad === null || bccomp($cantidad, '0', 4) <= 0) {
+            return null;
+        }
+
+        return bcadd(bcdiv($importe, $cantidad, 6), '0.005', 2);
+    }
+
     private function fila(PresupuestoItem $item): array
     {
         return [
@@ -69,6 +79,8 @@ class FichaPresupuesto
             'precioPreciario' => $item->precio_unitario_preciario,
             'precioManual' => $item->precio_unitario_manual,
             'totalManual' => $item->total_manual,
+            // Lo muestra el editor a mano: sale del precio final escrito, sin ajuste.
+            'precioUnidad' => self::porUnidad($item->total_manual, $item->cantidad),
             'importeBase' => $item->importe_base,
             'importe' => $item->importe_final,
             'revisarPrecio' => $item->revisar_precio,

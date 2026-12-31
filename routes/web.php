@@ -72,7 +72,7 @@ Route::middleware('auth')->controller(PresupuestoController::class)->prefix('pre
     Route::delete('{presupuesto}', 'destroy')->name('destroy');
 });
 
-Route::middleware('auth')->controller(PresupuestoPreciarioController::class)->prefix('presupuestos/{presupuesto}/preciario')->name('presupuestos.preciario.')->group(function () {
+Route::middleware('auth')->middleware('solo-modo:preciario')->controller(PresupuestoPreciarioController::class)->prefix('presupuestos/{presupuesto}/preciario')->name('presupuestos.preciario.')->group(function () {
     Route::get('vista-previa', 'vistaPrevia')->name('vista-previa');
     Route::post('/', 'aplicar')->name('aplicar');
 });
@@ -92,12 +92,22 @@ Route::middleware('auth')->prefix('presupuestos/{presupuesto}')->name('presupues
 
 // Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.
 Route::middleware('auth')->controller(PresupuestoItemController::class)->prefix('presupuestos/{presupuesto}')->name('presupuestos.')->scopeBindings()->group(function () {
-    Route::get('catalogo', 'catalogo')->middleware('throttle:catalogo')->name('catalogo');
-    Route::post('items', 'store')->middleware('envio-unico')->name('items.store');
-    Route::post('items/libre', 'libre')->middleware('envio-unico')->name('items.libre');
-    Route::patch('items/{item}', 'update')->name('items.update');
     Route::delete('items/{item}', 'destroy')->name('items.destroy');
-    Route::post('items/{item}/revisado', 'revisado')->name('items.revisado');
+
+    Route::middleware('solo-modo:preciario')->group(function () {
+        Route::get('catalogo', 'catalogo')->middleware('throttle:catalogo')->name('catalogo');
+        Route::post('items', 'store')->middleware('envio-unico')->name('items.store');
+        Route::post('items/libre', 'libre')->middleware('envio-unico')->name('items.libre');
+        Route::patch('items/{item}', 'update')->name('items.update');
+        Route::post('items/{item}/revisado', 'revisado')->name('items.revisado');
+    });
+
+    // Cargados a mano. La posición es el destino: repetirlo deja todo igual.
+    Route::middleware('solo-modo:manual')->group(function () {
+        Route::post('items/manual', 'agregarManual')->middleware('envio-unico')->name('items.manual');
+        Route::patch('items/{item}/manual', 'actualizarManual')->name('items.manual.update');
+        Route::patch('items/{item}/posicion', 'mover')->name('items.posicion');
+    });
 });
 
 Route::middleware('auth')->group(function () {

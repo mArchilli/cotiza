@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoPresupuesto;
+use App\Enums\ModoPresupuesto;
 use App\Enums\TipoAjuste;
 use App\Enums\TipoHonorarios;
 use Database\Factories\PresupuestoFactory;
@@ -22,12 +23,14 @@ class Presupuesto extends Model
 
     protected $attributes = [
         'estado' => EstadoPresupuesto::Borrador->value,
+        'modo' => ModoPresupuesto::Preciario->value,
     ];
 
     protected function casts(): array
     {
         return [
             'numero' => 'integer',
+            'modo' => ModoPresupuesto::class,
             'estado' => EstadoPresupuesto::class,
             'aprobado_at' => 'datetime',
             'fecha' => 'date',
@@ -46,6 +49,12 @@ class Presupuesto extends Model
     public function estaAprobado(): bool
     {
         return $this->estado === EstadoPresupuesto::Aprobado;
+    }
+
+    /** Cargado a mano: sin preciario, sin versión y sin rubros. */
+    public function esManual(): bool
+    {
+        return $this->modo === ModoPresupuesto::Manual;
     }
 
     /**

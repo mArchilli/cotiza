@@ -35,18 +35,20 @@ export default function Editar({ presupuesto }) {
                         setData={setData}
                         errors={errors}
                     />
-                    <div>
-                        <p className="text-sm font-semibold text-texto-800">
-                            Preciario
-                        </p>
-                        <p className="mt-1">
-                            {presupuesto.preciario}, mes base{' '}
-                            {formatMes(presupuesto.mesBase)}
-                        </p>
-                        <p className="mt-1 text-sm text-texto-600">
-                            Se cambia desde la ficha del presupuesto.
-                        </p>
-                    </div>
+                    {presupuesto.preciario && (
+                        <div>
+                            <p className="text-sm font-semibold text-texto-800">
+                                Preciario
+                            </p>
+                            <p className="mt-1">
+                                {presupuesto.preciario}, mes base{' '}
+                                {formatMes(presupuesto.mesBase)}
+                            </p>
+                            <p className="mt-1 text-sm text-texto-600">
+                                Se cambia desde la ficha del presupuesto.
+                            </p>
+                        </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-4">
                         <PrimaryButton disabled={processing}>
                             Guardar cambios

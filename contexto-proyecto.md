@@ -39,6 +39,8 @@ Cotizá es una app web para armar **presupuestos de obra en pesos argentinos** a
 
 ## Reglas de negocio
 
+Hay dos formas de armar un presupuesto (ver "Los dos modos"): con preciario o cargado a mano. Las reglas a, b, c, f y g son del modo con preciario; el resto vale para los dos.
+
 a. Cada presupuesto elige un preciario (switch Obra / Fondo Compensador) y toma de ahí el precio unitario de cada ítem.
 b. Cualquier ítem puede tener un **precio unitario propio** que pisa al del preciario, o un **precio total directo** (sin cantidad × unitario).
 c. Se pueden agregar **ítems libres** que no están en el preciario.
@@ -74,7 +76,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 
 | Tabla | Modelo | Qué guarda |
 | --- | --- | --- |
-| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `estado`, `aprobado_at`, `emisor_empresa`, `emisor_nombre`, `emisor_color`, `ajuste_tipo`, `ajuste_valor`, `subtotal` (sin ajuste), `total_obra`, `honorarios_tipo`, `honorarios_valor`, `honorarios_importe`, `total` (general), `duplicado_de_id`, `deleted_at` |
+| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, `modo` (`preciario` o `manual`), encabezado (`escuela`, `localidad`, `fecha`), `preciario_id` y `preciario_version_id` (null solo a mano), `estado`, `aprobado_at`, `emisor_empresa`, `emisor_nombre`, `emisor_color`, `ajuste_tipo`, `ajuste_valor`, `subtotal` (sin ajuste), `total_obra`, `honorarios_tipo`, `honorarios_valor`, `honorarios_importe`, `total` (general), `duplicado_de_id`, `deleted_at` |
 | `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden`, `revisar_precio` |
 
 - **Datos opcionales:** `direccion_establecimiento` (hasta 255) y `plazo_obra` (texto libre, hasta 100). Se muestran en la ficha, el documento, el PDF y el Excel **solo si están cargados**; duplicar los copia.
@@ -85,6 +87,30 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - **Copias del catálogo:** cada ítem copia código, designación, unidad y precio al agregarse. Si el catálogo o el preciario cambian, el presupuesto no cambia.
 - **Borrado lógico** (`softDeletes`).
 - Los totales están **cacheados**: después de tocar ítems o ajuste hay que llamar a `CalculadoraPresupuesto::recalcular()`.
+
+### Los dos modos (`App\Enums\ModoPresupuesto`)
+
+Al crear se pregunta primero **"Con preciario"** o **"Cargar todo a mano"**, y después los datos de siempre. **El modo no se cambia**; duplicar lo conserva. Los presupuestos anteriores a la fase 16f quedaron en `preciario`. `$presupuesto->esManual()` distingue.
+
+| | Con preciario | A mano |
+| --- | --- | --- |
+| Preciario y versión | Obligatorios | Null |
+| Ficha | `Pages/Presupuestos/Ver.jsx` | `Pages/Presupuestos/VerManual.jsx` |
+| Carga | Buscador e "ítem que no está en la lista" | Formulario de 4 campos |
+| Lista | Agrupada por rubro, orden por código | Numerada 1, 2, 3…, orden propio (Subir y Bajar) |
+| Cambiar precio, cambiar preciario, actualizar precios, revisar precio | Sí | No |
+| Documento, PDF y Excel | Rubros, incidencia, preciario y mes base | Tabla simple: N°, Descripción, Unidad, Cantidad, Precio unitario, Importe |
+| Listado | Insignia del preciario | Insignia "A mano" (también en el filtro, `?preciario=a-mano`) |
+
+Iguales en los dos: datos, vista previa, ajuste, honorarios, aprobación, emisor fijo, totales, PDF, Excel, compartir, avisos sin conexión y "Terminar presupuesto".
+
+**Cómo se guarda un ítem a mano** (`presupuesto_items`): `item_id`, `rubro_id` y `codigo` en null; `modo_precio` = `total_manual`; `total_manual` = el precio final escrito; `designacion`, `unidad` (texto libre, pasa por `NormalizadorUnidad`) y `cantidad`; el número sale de `orden`. **El precio por unidad no se guarda:** es total / cantidad a 2 decimales (`FichaPresupuesto::porUnidad`). En el editor sale del precio escrito (sin ajuste); en el documento, del importe final.
+
+- Los cuatro datos son obligatorios: cantidad mayor que 0 (hasta 4 decimales) y precio no negativo (hasta 2). `ItemManualRequest` y `problemaDe()` (`Editor/FormularioItemManual.jsx`) tienen los mismos mensajes.
+- Rutas del dueño: `POST items/manual`, `PATCH items/{item}/manual` (solo lo que cambió), `PATCH items/{item}/posicion` (la posición de destino, así repetirlo no mueve dos veces) y `DELETE items/{item}`, compartida.
+- **Middleware `solo-modo:preciario|manual`:** las rutas de un modo rechazan presupuestos del otro (422 con el motivo; en formularios, mensaje flash). A otra persona le sigue dando 403. Una ruta nueva que dependa del modo lo necesita.
+- Con algo escrito que no se puede guardar, "Terminar presupuesto" lleva a esa fila.
+- La migración se puede revertir solo si no hay presupuestos a mano.
 
 ### Cálculo (`App\Presupuestos\CalculadoraPresupuesto`)
 
@@ -132,6 +158,8 @@ Con un monto fijo de $ 150.000,00 en lugar del porcentaje, el total general es $
 - En pantalla (`Editor/BuscadorItems.jsx`): espera **350 ms** sin escribir, desde **2 caracteres**, y **cancela el pedido anterior** (`AbortController`). Flechas, Enter, Esc y clic (ver "Buscador de ítems en el celular"). Al agregar, el foco va a la cantidad de la fila; si ya estaba, no se duplica y va a la fila existente.
 
 ### Editor de ítems
+
+Del modo con preciario; el de a mano está en "Los dos modos". Los dos comparten `Editor/DatosPresupuesto.jsx`, `Editor/BarraTotal.jsx` (total y terminar), `Editor/useGuardado.js` y `OtrasOpciones.jsx`.
 
 - En la ficha: guía de pasos (1 Datos, 2 Ítems, 3 Revisar y terminar), tarjeta de datos con los botones "Obra" / "Fondo Compensador", buscador e ítems agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final). En celular y tablet cada ítem es una tarjeta; desde 1280 px, tabla. La barra del total muestra el ajuste aplicado ("Total subido 20 %"); se cambia solo en la vista previa.
 - **Nombres de los modos en pantalla** (`Pages/Presupuestos/modos.js`): `preciario` = "Precio de la lista", `unitario_manual` = "Mi precio por unidad", `total_manual` = "Precio total del ítem". El precio se cambia en la hoja "Cambiar precio" (`Editor/HojaPrecio.jsx`), que guarda al tocar "Listo".
@@ -188,6 +216,7 @@ Con un monto fijo de $ 150.000,00 en lugar del porcentaje, el total general es $
 
 - Datos: `App\Presupuestos\DocumentoPresupuesto`. Pantalla: `Components/DocumentoPresupuesto.jsx`. La fase 13 (PDF y Excel) tiene que usar los mismos datos.
 - **Muestra los precios finales, con el ajuste ya repartido en cada ítem. No hay línea de "ajuste".**
+- A mano: `manual` en true, `rubros` vacío y los ítems en `items` con su `numero`; `preciario` y `mesBase` en null. Lo que se cambie en una tabla hay que mirarlo en los dos modos.
 - **Arriba va quien lo emite:** la empresa y, chico debajo, el nombre de la persona (`emisor` y `emisorPersona`); sin empresa, el nombre solo y destacado. La empresa de un contratista la carga el superadmin; la propia, desde "Mi perfil".
 - En borrador salen los datos actuales del usuario; aprobado, los que se guardaron al aprobar.
 - **Después de los rubros**, con honorarios: "Total de obra", "Honorarios del representante técnico (N %)" (el porcentaje solo si es en %) y "Total general" destacado, con el total en letras sobre el total general. Sin honorarios (o en $ 0), solo "Total".
@@ -446,7 +475,7 @@ Textos y lógica en `resources/js/lib/conexion.js`; lo visible, en `Components/A
 | Con `envio-unico` (crean registros) |
 | --- |
 | Crear presupuesto y duplicarlo |
-| Agregar ítem desde el buscador y agregar ítem libre |
+| Agregar ítem desde el buscador, ítem libre y a mano |
 | Subir un archivo de preciario y confirmar la carga |
 | Crear contratista |
 
@@ -586,7 +615,7 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 ## Mapa del código
 
 - Roles: `app/Enums/Rol.php`, `app/Models/User.php`
-- Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`), `CerrarSesionSiInactivo` y `EnvioUnico` (alias `envio-unico`)
+- Middleware: `VerificarRol` (alias `rol`, uso `rol:superadmin`), `CerrarSesionSiInactivo`, `EnvioUnico` (alias `envio-unico`) y `SoloModo` (alias `solo-modo`)
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
@@ -624,3 +653,4 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 16c | Honorarios del representante técnico y datos del emisor fijos al aprobar | Hecha |
 | 16d | Avisos sin conexión, cierre de otras sesiones al cambiar la contraseña y totales juntos en el Excel | Hecha |
 | 16e | Evitar duplicados al reintentar sin conexión | Hecha |
+| 16f | Modo de presupuesto cargado a mano | Hecha |

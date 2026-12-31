@@ -3,12 +3,14 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 
 /** Lo que conviene mirar antes de terminar, con el campo al que lleva cada caso. */
-export function problemasDe(rubros) {
+export function problemasDe(rubros, exigeCantidad = false) {
     return rubros
         .flatMap((rubro) => rubro.items)
         .flatMap((item) => {
             const motivos = [];
-            const sinCantidad = item.modo !== 'total_manual' && !Number(item.cantidad);
+            // A mano la cantidad siempre hace falta; en el resto, no con precio total.
+            const sinCantidad =
+                (exigeCantidad || item.modo !== 'total_manual') && !Number(item.cantidad);
             const enCero = !Number(item.importe);
 
             if (item.revisarPrecio) motivos.push('Hay que revisar el precio');

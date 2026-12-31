@@ -96,6 +96,61 @@ function Rubro({ rubro, conHonorarios }) {
     );
 }
 
+const COLUMNAS_MANUAL = [
+    ['N°', 'text-left'],
+    ['Descripción', 'text-left'],
+    ...COLUMNAS.slice(2),
+];
+
+/** Cargado a mano: una tabla simple, sin rubros ni incidencia. */
+function ListaManual({ items }) {
+    if (items.length === 0) {
+        return <p className="py-6 text-center">Este presupuesto todavía no tiene ítems.</p>;
+    }
+
+    return (
+        <>
+            <table className="mt-4 hidden w-full text-sm lg:table print:table">
+                <thead>
+                    <tr className="bg-[var(--pdf)] text-[var(--pdf-letra)]">
+                        {COLUMNAS_MANUAL.map(([nombre, lado]) => (
+                            <th
+                                key={nombre}
+                                scope="col"
+                                className={`px-1 py-2 align-bottom font-bold first:ps-2 last:pe-2 ${lado}`}
+                            >
+                                {nombre}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {items.map((item) => (
+                        <Fila key={item.id} item={{ ...item, codigo: String(item.numero) }} />
+                    ))}
+                </tbody>
+            </table>
+
+            <ul className="mt-4 divide-y divide-superficie-300 border-b-2 border-[var(--pdf)] lg:hidden print:hidden">
+                {items.map((item) => (
+                    <li key={item.id} className="py-3">
+                        <p className="break-words">
+                            <strong className="tabular-nums">{item.numero}. </strong>
+                            {item.designacion}
+                        </p>
+                        <p className="mt-1 break-words text-sm tabular-nums text-texto-600">
+                            {cantidad(item.cantidad)} {item.unidad} × {precio(item.precioUnitario)}
+                        </p>
+                        <p className="break-words text-right font-bold tabular-nums">
+                            {formatPesos(item.importe)}
+                        </p>
+                    </li>
+                ))}
+            </ul>
+        </>
+    );
+}
+
 function Parcial({ nombre, importe }) {
     return (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
@@ -117,7 +172,8 @@ export default function DocumentoPresupuesto({ documento }) {
         ['Plazo de obra', documento.plazoObra],
         [
             'Precios',
-            `${documento.preciario}, mes base ${formatMes(documento.mesBase)}`,
+            !documento.manual &&
+                `${documento.preciario}, mes base ${formatMes(documento.mesBase)}`,
         ],
     ].filter(([, valor]) => valor);
 
@@ -161,7 +217,9 @@ export default function DocumentoPresupuesto({ documento }) {
                 </dl>
             </header>
 
-            {documento.rubros.length === 0 && (
+            {documento.manual && <ListaManual items={documento.items} />}
+
+            {!documento.manual && documento.rubros.length === 0 && (
                 <p className="py-6 text-center">
                     Este presupuesto todavía no tiene ítems.
                 </p>

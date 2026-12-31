@@ -3,6 +3,7 @@
 namespace App\Presupuestos;
 
 use App\Enums\EstadoPresupuesto;
+use App\Enums\ModoPresupuesto;
 use App\Models\Preciario;
 use App\Models\Presupuesto;
 use App\Models\User;
@@ -12,13 +13,16 @@ use Illuminate\Validation\ValidationException;
 
 class GestorPresupuestos
 {
-    /** El presupuesto queda atado a la versión vigente de este momento. */
-    public function crear(User $usuario, Preciario $preciario, array $datos): Presupuesto
+    /**
+     * Con preciario queda atado a la versión vigente de este momento; sin
+     * preciario es un presupuesto cargado a mano.
+     */
+    public function crear(User $usuario, ?Preciario $preciario, array $datos): Presupuesto
     {
         return DB::transaction(function () use ($usuario, $preciario, $datos) {
-            $version = $preciario->versionVigente()->first();
+            $version = $preciario?->versionVigente()->first();
 
-            if (! $preciario->activo || ! $version) {
+            if ($preciario && (! $preciario->activo || ! $version)) {
                 throw ValidationException::withMessages([
                     'preciario_id' => 'Ese preciario no tiene una versión vigente.',
                 ]);
@@ -28,8 +32,9 @@ class GestorPresupuestos
             $presupuesto->forceFill([
                 'user_id' => $usuario->id,
                 'numero' => $this->siguienteNumero($usuario->id),
-                'preciario_id' => $preciario->id,
-                'preciario_version_id' => $version->id,
+                'modo' => $preciario ? ModoPresupuesto::Preciario : ModoPresupuesto::Manual,
+                'preciario_id' => $preciario?->id,
+                'preciario_version_id' => $version?->id,
                 'subtotal' => '0.00',
                 'total_obra' => '0.00',
                 'honorarios_importe' => '0.00',

@@ -19,6 +19,14 @@ const ESTADOS = {
     aprobado: ['exito', 'Aprobado'],
 };
 
+function InsigniaModo({ presupuesto: p }) {
+    return p.manual ? (
+        <Insignia>A mano</Insignia>
+    ) : (
+        <InsigniaPreciario slug={p.preciarioSlug} nombre={p.preciario} />
+    );
+}
+
 function InsigniaEstado({ estado }) {
     const [tono, texto] = ESTADOS[estado];
 
@@ -112,6 +120,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                         {p.nombre}
                                     </option>
                                 ))}
+                                <option value="a-mano">A mano</option>
                             </Select>
                         </div>
                         <div>
@@ -155,10 +164,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                         <span className="text-sm font-bold tabular-nums text-texto-600">
                                             {p.etiqueta}
                                         </span>
-                                        <InsigniaPreciario
-                                            slug={p.preciarioSlug}
-                                            nombre={p.preciario}
-                                        />
+                                        <InsigniaModo presupuesto={p} />
                                     </div>
                                     <p className="mt-1 break-words font-bold">
                                         {p.escuela}
@@ -235,10 +241,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                                 {formatDia(p.fecha)}
                                             </td>
                                             <td className="px-4 py-3">
-                                                <InsigniaPreciario
-                                                    slug={p.preciarioSlug}
-                                                    nombre={p.preciario}
-                                                />
+                                                <InsigniaModo presupuesto={p} />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <InsigniaEstado estado={p.estado} />

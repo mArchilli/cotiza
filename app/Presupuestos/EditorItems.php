@@ -107,6 +107,24 @@ class EditorItems
         $this->cambiar($presupuesto, fn () => $fila->delete());
     }
 
+    /**
+     * Deja la fila en esa posición (desde 1) y renumera. Recalcula porque el
+     * resto del ajuste lo absorbe el último ítem.
+     */
+    public function mover(Presupuesto $presupuesto, PresupuestoItem $fila, int $posicion): void
+    {
+        $this->cambiar($presupuesto, function () use ($presupuesto, $fila, $posicion) {
+            $filas = $presupuesto->items()->get();
+            $movida = $filas->firstWhere('id', $fila->id);
+            $orden = $filas->reject(fn (PresupuestoItem $f) => $f->id === $fila->id)->values();
+            $orden->splice(min($posicion, $filas->count()) - 1, 0, [$movida]);
+
+            foreach ($orden as $i => $item) {
+                $item->update(['orden' => $i + 1]);
+            }
+        });
+    }
+
     private function nuevaFila(Presupuesto $presupuesto, array $datos): PresupuestoItem
     {
         return $presupuesto->items()->create($datos + ['orden' => (int) $presupuesto->items()->max('orden') + 1]);
