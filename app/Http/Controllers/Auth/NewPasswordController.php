@@ -24,6 +24,7 @@ class NewPasswordController extends Controller
         return Inertia::render('Auth/ResetPassword', [
             'email' => $request->email,
             'token' => $request->route('token'),
+            'invitacion' => $request->routeIs('invitacion'),
         ]);
     }
 
@@ -43,7 +44,9 @@ class NewPasswordController extends Controller
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the
         // database. Otherwise we will parse the error and return the response.
-        $status = Password::reset(
+        $invitacion = $request->routeIs('invitacion.guardar');
+
+        $status = Password::broker($invitacion ? 'invitaciones' : null)->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user) use ($request) {
                 $user->forceFill([
@@ -59,11 +62,15 @@ class NewPasswordController extends Controller
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.
         if ($status == Password::PASSWORD_RESET) {
-            return redirect()->route('login')->with('status', __($status));
+            return redirect()->route('login')->with('status', $invitacion
+                ? 'Listo, ya podés ingresar con tu contraseña.'
+                : __($status));
         }
 
         throw ValidationException::withMessages([
-            'email' => [trans($status)],
+            'email' => [$invitacion && $status == Password::INVALID_TOKEN
+                ? 'El enlace de invitación no es válido o venció. Pedí uno nuevo.'
+                : trans($status)],
         ]);
     }
 }

@@ -1,6 +1,6 @@
 import Tarjeta from './Tarjeta';
 
-export default function EstadoVacio({ titulo, descripcion }) {
+export default function EstadoVacio({ titulo, descripcion, children }) {
     return (
         <Tarjeta>
             <h2 className="text-lg font-semibold">{titulo}</h2>
@@ -10,6 +10,7 @@ export default function EstadoVacio({ titulo, descripcion }) {
                     Todavía no hay nada
                 </p>
                 <p className="mt-1 text-sm text-texto-600">{descripcion}</p>
+                {children && <div className="mt-4">{children}</div>}
             </div>
         </Tarjeta>
     );

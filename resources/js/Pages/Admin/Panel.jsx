@@ -21,6 +21,12 @@ export default function Panel() {
                 >
                     Ir a preciarios
                 </Link>
+                <Link
+                    href={route('admin.contratistas')}
+                    className={`${claseBotonPrimario} ms-3 mt-5`}
+                >
+                    Ir a contratistas
+                </Link>
             </Tarjeta>
         </AuthenticatedLayout>
     );

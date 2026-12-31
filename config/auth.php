@@ -99,6 +99,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        // Enlace para elegir la primera contraseña (contratistas nuevos).
+        'invitaciones' => [
+            'provider' => 'users',
+            'table' => 'invitacion_tokens',
+            'expire' => 60 * 72,
+            'throttle' => 0,
+        ],
     ],
 
     /*

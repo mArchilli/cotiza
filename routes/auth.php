@@ -27,6 +27,12 @@ Route::middleware('guest')->group(function () {
 
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
+
+    Route::get('invitacion/{token}', [NewPasswordController::class, 'create'])
+        ->name('invitacion');
+
+    Route::post('invitacion', [NewPasswordController::class, 'store'])
+        ->name('invitacion.guardar');
 });
 
 Route::middleware('auth')->group(function () {

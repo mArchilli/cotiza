@@ -205,11 +205,28 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 
 - **Nadie puede eliminar su propia cuenta**: `DELETE /profile` responde 403. Las bajas las hace el superadmin.
 
+### Gestión de contratistas (`/admin/contratistas`, solo superadmin)
+
+- Listado con búsqueda (nombre, empresa, correo), filtro por estado y paginación; alta, edición, reenvío de invitación, desactivar y reactivar.
+- Datos en `users`: `empresa`, `telefono`, `notas_internas` (**solo las ve el superadmin**; ocultas en la serialización) y `ultimo_acceso_at` (lo completa un listener del evento `Login`).
+- El rol creado desde el panel es siempre `contratista`. Las rutas solo resuelven contratistas: con el id del superadmin dan 404.
+- **No se borran contratistas: las bajas son por desactivación**, así se conservan sus presupuestos.
+- Al desactivar se borran sus sesiones (driver `database`), se anula "Recordarme" y los enlaces pendientes; además `CerrarSesionSiInactivo` corta cualquier sesión que quede.
+
+### Invitación por correo
+
+- No se carga contraseña: se genera una aleatoria y se manda `InvitacionContratista` con el enlace "Elegir mi contraseña" (`/invitacion/{token}`).
+- Usa el restablecimiento de contraseña de Laravel con un *broker* propio (`invitaciones` en `config/auth.php`, tabla `invitacion_tokens`): dura **72 horas** y sirve una vez. El "olvidé mi contraseña" sigue en 60 minutos.
+- Reenviar genera un enlace nuevo y anula el anterior. Cambiar el correo también anula los pendientes.
+- **Enlace de respaldo:** después de crear o reenviar, el panel permite copiar el mismo enlace, por si el correo no llega (o falla el envío).
+- En local, `MAIL_MAILER=log`: el correo queda escrito en `storage/logs/laravel.log`.
+
 ## Deploy
 
 - Subdominio en hosting compartido de Hostinger.
 - PHP 8.3 o superior en el servidor (en local hoy hay 8.2 y `composer.json` pide `^8.2`).
 - **Sin queue workers**: nada puede depender de procesos en segundo plano.
+- **Correo:** en Hostinger hay que configurar el SMTP del dominio (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) para que salgan las invitaciones, y `APP_URL` con el subdominio real.
 - Scheduler: hace falta un cron en el hosting, `* * * * * php /ruta/al/proyecto/artisan schedule:run`.
 - PHP tiene que aceptar subidas de al menos 10 MB (`upload_max_filesize` y `post_max_size`).
 - Los assets se compilan en local (`npm run build`).
@@ -236,6 +253,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
+- Contratistas: `ContratistaController`, `app/Support/Invitaciones.php`, `app/Notifications/`, `app/Listeners/` y `resources/js/Pages/Admin/Contratistas/`
 - Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
 - Traducciones: `lang/es/` y `lang/es.json`
@@ -253,7 +271,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 | 4 | Importador | Hecha |
 | 5 | Pantalla de carga con vista previa | Hecha |
 | 6 | Carga inicial real desde esa pantalla (la hace el dueño) | Pendiente |
-| 7 | Contratistas | Pendiente |
+| 7 | Contratistas | Hecha |
 | 8 | Presupuestos | Pendiente |
 | 9 | Editor de ítems | Pendiente |
 | 10 | Switch de preciario | Pendiente |

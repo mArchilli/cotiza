@@ -26,6 +26,11 @@ export default function AuthenticatedLayout({ header, children }) {
                       // Las pantallas de carga también cuentan como esta sección.
                       tambien: 'admin.importaciones.*',
                   },
+                  {
+                      nombre: 'Contratistas',
+                      ruta: 'admin.contratistas',
+                      tambien: 'admin.contratistas.*',
+                  },
                   { nombre: 'Panel de administración', ruta: 'admin.panel' },
               ]
             : []),

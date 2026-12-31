@@ -6,7 +6,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatMes } from '@/lib/formato';
 import { Head, Link, usePage } from '@inertiajs/react';
 
-export default function Dashboard({ preciarios }) {
+export default function Dashboard({ preciarios, contratistas }) {
     const user = usePage().props.auth.user;
 
     return (
@@ -55,6 +55,40 @@ export default function Dashboard({ preciarios }) {
                             </ul>
                             <p className="mt-3 text-sm font-semibold text-primario-700">
                                 Administrar preciarios →
+                            </p>
+                        </Tarjeta>
+                    </Link>
+                )}
+
+                {contratistas && (
+                    <Link
+                        href={route('admin.contratistas')}
+                        className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                    >
+                        <Tarjeta className="h-full transition-colors hover:border-primario-400">
+                            <h2 className="text-lg font-semibold">
+                                Contratistas
+                            </h2>
+                            <dl className="mt-3 flex gap-10">
+                                <div>
+                                    <dt className="text-sm text-texto-600">
+                                        Activos
+                                    </dt>
+                                    <dd className="text-3xl font-bold tabular-nums">
+                                        {contratistas.activos}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-sm text-texto-600">
+                                        Desactivados
+                                    </dt>
+                                    <dd className="text-3xl font-bold tabular-nums">
+                                        {contratistas.desactivados}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <p className="mt-3 text-sm font-semibold text-primario-700">
+                                Administrar contratistas →
                             </p>
                         </Tarjeta>
                     </Link>

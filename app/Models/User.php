@@ -23,6 +23,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'empresa',
+        'telefono',
+        'notas_internas',
     ];
 
     /**
@@ -43,6 +46,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        // Solo las ve el superadmin, y se piden explícitamente.
+        'notas_internas',
     ];
 
     /**
@@ -57,6 +62,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'rol' => Rol::class,
             'activo' => 'boolean',
+            'ultimo_acceso_at' => 'datetime',
         ];
     }
 

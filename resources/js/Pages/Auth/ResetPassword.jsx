@@ -5,7 +5,7 @@ import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, useForm } from '@inertiajs/react';
 
-export default function ResetPassword({ token, email }) {
+export default function ResetPassword({ token, email, invitacion }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         token: token,
         email: email,
@@ -16,16 +16,20 @@ export default function ResetPassword({ token, email }) {
     const submit = (e) => {
         e.preventDefault();
 
-        post(route('password.store'), {
+        post(route(invitacion ? 'invitacion.guardar' : 'password.store'), {
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
 
+    const titulo = invitacion
+        ? 'Elegí tu contraseña'
+        : 'Restablecer contraseña';
+
     return (
         <GuestLayout>
-            <Head title="Restablecer contraseña" />
+            <Head title={titulo} />
 
-            <h1 className="mb-6 text-2xl font-bold">Restablecer contraseña</h1>
+            <h1 className="mb-6 text-2xl font-bold">{titulo}</h1>
 
             <form onSubmit={submit}>
                 <div>
@@ -89,7 +93,7 @@ export default function ResetPassword({ token, email }) {
                     className="mt-6 w-full"
                     disabled={processing}
                 >
-                    Restablecer contraseña
+                    {invitacion ? 'Guardar contraseña' : titulo}
                 </PrimaryButton>
             </form>
         </GuestLayout>
