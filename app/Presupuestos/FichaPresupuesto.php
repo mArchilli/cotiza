@@ -28,8 +28,11 @@ class FichaPresupuesto
         return [
             'totales' => [
                 'subtotal' => $presupuesto->subtotal,
+                'totalObra' => $presupuesto->total_obra,
+                'honorarios' => $presupuesto->honorarios_importe,
                 'total' => $presupuesto->total,
-                'diferencia' => bcsub($presupuesto->total, $presupuesto->subtotal, 2),
+                // Lo que movió el ajuste: los honorarios no cuentan.
+                'diferencia' => bcsub($presupuesto->total_obra, $presupuesto->subtotal, 2),
                 'ajusteTipo' => $presupuesto->ajuste_tipo?->value,
                 'ajusteValor' => $presupuesto->ajuste_valor,
             ],

@@ -34,6 +34,8 @@ class ExcelPresupuesto
 
     private int $fila = 1;
 
+    private bool $conHonorarios = false;
+
     /** @var array<string, string> nombre => "AARRGGBB" */
     private array $colores;
 
@@ -58,6 +60,7 @@ class ExcelPresupuesto
 
         $this->encabezado($documento);
         $filaTitulos = $this->titulos();
+        $this->conHonorarios = $documento['honorarios'] !== null;
         array_map($this->rubro(...), $documento['rubros']);
         $this->pie($documento, $aprobadoEl);
         $this->impresion($filaTitulos);
@@ -71,13 +74,13 @@ class ExcelPresupuesto
 
     private function encabezado(array $documento): void
     {
-        foreach ([[$documento['emisor'], 16, 60], ['Presupuesto '.$documento['etiqueta'], 13, 90]] as [$titulo, $tamano, $largo]) {
-            $this->texto('A', $titulo);
-            $this->unir("A{$this->fila}:F{$this->fila}", $titulo, $largo);
-            $this->pintar('principal', 'letra');
-            $this->hoja->getStyle("A{$this->fila}")->getFont()->setBold(true)->setSize($tamano);
-            $this->fila++;
+        $this->titulo($documento['emisor'], 16, 60);
+
+        if ($documento['emisorPersona'] !== null) {
+            $this->titulo($documento['emisorPersona'], 11, 100, false);
         }
+
+        $this->titulo('Presupuesto '.$documento['etiqueta'], 13, 90);
 
         $this->fila++;
 
@@ -102,6 +105,16 @@ class ExcelPresupuesto
             $this->fila++;
         }
 
+        $this->fila++;
+    }
+
+    /** Una línea de la franja de arriba, con el color de quien emite. */
+    private function titulo(string $texto, int $tamano, int $largo, bool $negrita = true): void
+    {
+        $this->texto('A', $texto);
+        $this->unir("A{$this->fila}:F{$this->fila}", $texto, $largo);
+        $this->pintar('principal', 'letra');
+        $this->hoja->getStyle("A{$this->fila}")->getFont()->setBold($negrita)->setSize($tamano);
         $this->fila++;
     }
 
@@ -156,7 +169,16 @@ class ExcelPresupuesto
     private function pie(array $documento, string $aprobadoEl): void
     {
         $this->fila++;
-        $this->texto('A', 'Total');
+        if ($this->conHonorarios) {
+            $porcentaje = $documento['honorarios']['porcentaje'];
+            $this->parcial('Total de obra', $documento['totalObra']);
+            $this->parcial(
+                'Honorarios del representante técnico'.($porcentaje === null ? '' : ' ('.Formato::cantidad($porcentaje).' %)'),
+                $documento['honorarios']['importe'],
+            );
+        }
+
+        $this->texto('A', $this->conHonorarios ? 'Total general' : 'Total');
         $this->importe('F', $documento['total']);
         $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true)->setSize(14);
         $this->pintar('principal', 'letra');
@@ -168,6 +190,15 @@ class ExcelPresupuesto
 
         $this->texto('A', 'Importes según presupuesto aprobado el '.Formato::dia($aprobadoEl));
         $this->hoja->getStyle("A{$this->fila}")->getFont()->setItalic(true)->getColor()->setARGB($this->colores['secundario']);
+    }
+
+    private function parcial(string $nombre, string $importe): void
+    {
+        $this->texto('A', $nombre);
+        $this->importe('F', $importe);
+        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true)->setSize(12);
+        $this->linea('bordeSuave');
+        $this->fila++;
     }
 
     private function impresion(int $filaTitulos): void

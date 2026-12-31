@@ -3,6 +3,7 @@
 namespace App\Presupuestos;
 
 use App\Enums\ModoPrecio;
+use App\Enums\TipoHonorarios;
 use App\Exportacion\ColorDocumento;
 use App\Models\Presupuesto;
 use App\Models\PresupuestoItem;
@@ -34,13 +35,15 @@ class DocumentoPresupuesto
             ->values()
             ->all();
 
-        $incidencias = self::incidencias(array_column($rubros, 'subtotal'), $presupuesto->total);
+        $incidencias = self::incidencias(array_column($rubros, 'subtotal'), $presupuesto->total_obra);
+        $emisor = $presupuesto->emisor();
 
         return [
             'etiqueta' => $presupuesto->etiqueta(),
-            // Quien lo emite: la empresa y, si no tiene, la persona.
-            'emisor' => $presupuesto->usuario->empresa ?: $presupuesto->usuario->name,
-            'colores' => ColorDocumento::para($presupuesto->usuario->color_pdf),
+            // Quien lo emite: la empresa y, debajo, la persona. Sin empresa, la persona sola.
+            'emisor' => $emisor['empresa'] ?: $emisor['nombre'],
+            'emisorPersona' => $emisor['empresa'] ? $emisor['nombre'] : null,
+            'colores' => ColorDocumento::para($emisor['color']),
             'escuela' => $presupuesto->escuela,
             'localidad' => $presupuesto->localidad,
             'direccion' => $presupuesto->direccion_establecimiento,
@@ -49,8 +52,27 @@ class DocumentoPresupuesto
             'preciario' => $presupuesto->preciario->nombre,
             'mesBase' => $presupuesto->version->mes_base->toDateString(),
             'rubros' => array_map(fn (array $rubro, string $incidencia) => [...$rubro, 'incidencia' => $incidencia], $rubros, $incidencias),
+            'totalObra' => $presupuesto->total_obra,
+            'honorarios' => $this->honorarios($presupuesto),
             'total' => $presupuesto->total,
             'totalEnLetras' => NumeroEnLetras::pesos($presupuesto->total),
+        ];
+    }
+
+    /**
+     * La línea de honorarios, o null si no hay nada que sumar.
+     *
+     * @return array{porcentaje: ?string, importe: string}|null
+     */
+    private function honorarios(Presupuesto $presupuesto): ?array
+    {
+        if (bccomp($presupuesto->honorarios_importe, '0', 2) <= 0) {
+            return null;
+        }
+
+        return [
+            'porcentaje' => $presupuesto->honorarios_tipo === TipoHonorarios::Porcentaje ? $presupuesto->honorarios_valor : null,
+            'importe' => $presupuesto->honorarios_importe,
         ];
     }
 

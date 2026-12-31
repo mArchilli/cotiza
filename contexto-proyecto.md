@@ -74,7 +74,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 
 | Tabla | Modelo | Qué guarda |
 | --- | --- | --- |
-| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `estado`, `aprobado_at`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
+| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `estado`, `aprobado_at`, `emisor_empresa`, `emisor_nombre`, `emisor_color`, `ajuste_tipo`, `ajuste_valor`, `subtotal` (sin ajuste), `total_obra`, `honorarios_tipo`, `honorarios_valor`, `honorarios_importe`, `total` (general), `duplicado_de_id`, `deleted_at` |
 | `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden`, `revisar_precio` |
 
 - **Datos opcionales:** `direccion_establecimiento` (hasta 255) y `plazo_obra` (texto libre, hasta 100). Se muestran en la ficha, el documento, el PDF y el Excel **solo si están cargados**; duplicar los copia.
@@ -94,7 +94,35 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 - **Ajuste global** (`TipoAjuste`): `porcentaje` → `subtotal × (1 + %/100)`; `monto` → `subtotal + monto`. Cada ítem se escala por `total objetivo / subtotal` y se redondea; la diferencia la absorbe el último ítem con importe (uno en $ 0 sigue en $ 0 y ninguno queda negativo).
 - Errores (`ErrorCalculo`): ajuste por monto con subtotal 0, o total negativo.
 
-Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 119,99. Cada uno escalado da $ 40,00, que sumarían $ 120,00: quedan **$ 40,00, $ 40,00 y $ 39,99**.
+**Orden del cálculo:**
+
+1. Importe base de cada ítem.
+2. Ajuste global, repartido **solo entre los ítems**.
+3. `total_obra` = suma de los importes finales.
+4. Honorarios del representante técnico: `porcentaje` sobre `total_obra` (a 2 decimales) o el monto fijo.
+5. `total` (general) = `total_obra` + `honorarios_importe`.
+
+Ejemplo del ajuste: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 119,99. Cada uno escalado da $ 40,00, que sumarían $ 120,00: quedan **$ 40,00, $ 40,00 y $ 39,99**.
+
+Ejemplo completo: subtotal $ 1.000.000,00, ajuste +10 % y honorarios 12,5 %.
+
+| Paso | Importe |
+| --- | --- |
+| Subtotal (sin ajuste) | $ 1.000.000,00 |
+| Total de obra (+10 %) | $ 1.100.000,00 |
+| Honorarios (12,5 % de $ 1.100.000,00) | $ 137.500,00 |
+| **Total general** | **$ 1.237.500,00** |
+
+Con un monto fijo de $ 150.000,00 en lugar del porcentaje, el total general es $ 1.250.000,00.
+
+### Honorarios del representante técnico (`HonorariosPresupuesto`)
+
+- Opcionales en cada presupuesto (`TipoHonorarios`: `porcentaje` de 0 a 100, o `monto` no negativo).
+- En la vista previa, panel plegado con "No incluir", "Porcentaje" y "Monto fijo". `GET honorarios` calcula sin guardar, `POST honorarios` aplica y `DELETE honorarios` quita. Solo el dueño y en borrador.
+- Cambiar ítems, ajuste, preciario o precios recalcula los honorarios en porcentaje; el monto fijo no cambia. Duplicar los copia.
+- La barra del total de la ficha muestra el total general y, si hay honorarios, "Incluye honorarios del representante técnico: $ X".
+- La incidencia de cada rubro es sobre `total_obra`: los honorarios no son un rubro.
+- Con honorarios, lo que el ajuste sube o baja se nombra "Total de obra" ("Total de obra subido 10 %").
 
 ### Búsqueda en el catálogo
 
@@ -146,7 +174,8 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 | `aprobado` (con `aprobado_at`) | Verlo, imprimirlo, copiarlo, eliminarlo y volverlo a borrador |
 
 - **El bloqueo vive en un solo lugar:** `PresupuestoPolicy::update` responde **423** si está aprobado. Todo lo que escriba en un presupuesto tiene que autorizar con `update`. `bootstrap/app.php` convierte el 423 de un formulario en mensaje flash; los pedidos JSON reciben `message`. Los servicios que bloquean la fila (`EditorItems`, `CambiadorPreciario`, `AjustePresupuesto`, `AprobacionPresupuesto`) vuelven a autorizar ya bloqueada.
-- Aprobar (`POST aprobar`) exige al menos un ítem y manda el total que se vio: si cambió, no aprueba. Volver a borrador es `POST reabrir` (permiso `reabrir`) y borra `aprobado_at`.
+- Aprobar (`POST aprobar`) exige al menos un ítem y manda el total general que se vio: si cambió, no aprueba. Volver a borrador es `POST reabrir` (permiso `reabrir`) y borra `aprobado_at`.
+- **El emisor queda fijo al aprobar:** se guardan la empresa, el nombre y el color del PDF de ese momento (`emisor_*`); al volver a borrador (o al copiar) quedan vacíos. `Presupuesto::emisor()` decide cuáles usar: los guardados si está aprobado, los del usuario si está en borrador.
 - La ficha de un aprobado es otra página (`Pages/Presupuestos/Aprobado.jsx`), de solo lectura. El listado muestra el estado y filtra por él.
 
 ### Subir o bajar el total (`AjustePresupuesto`)
@@ -159,8 +188,9 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 
 - Datos: `App\Presupuestos\DocumentoPresupuesto`. Pantalla: `Components/DocumentoPresupuesto.jsx`. La fase 13 (PDF y Excel) tiene que usar los mismos datos.
 - **Muestra los precios finales, con el ajuste ya repartido en cada ítem. No hay línea de "ajuste".**
-- **Arriba va quien lo emite** (`emisor`): la empresa del usuario o, si no tiene, su nombre. La empresa de un contratista la carga el superadmin; la propia, desde "Mi perfil".
-- La empresa y el color se leen al momento: cambiarlos también cambia cómo salen los presupuestos ya aprobados.
+- **Arriba va quien lo emite:** la empresa y, chico debajo, el nombre de la persona (`emisor` y `emisorPersona`); sin empresa, el nombre solo y destacado. La empresa de un contratista la carga el superadmin; la propia, desde "Mi perfil".
+- En borrador salen los datos actuales del usuario; aprobado, los que se guardaron al aprobar.
+- **Después de los rubros**, con honorarios: "Total de obra", "Honorarios del representante técnico (N %)" (el porcentaje solo si es en %) y "Total general" destacado, con el total en letras sobre el total general. Sin honorarios (o en $ 0), solo "Total".
 - Con ajuste (o precio total del ítem), el precio unitario es importe final / cantidad a 2 decimales: cantidad × unitario puede diferir del importe en centavos. El importe es el que vale.
 - Incidencia por rubro: 2 decimales y suma 100 exacto (reparto por mayor resto).
 - Total en letras: `App\Support\NumeroEnLetras`.
@@ -557,5 +587,5 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 15 | Deploy | Scripts listos: se da por hecha cuando la primera instalación funcione |
 | 16a | Arreglos de iPhone (notch, fecha, buscador) y menú a pantalla completa | Hecha, falta probarla en un iPhone |
 | 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Hecha |
-| 16c | Honorarios del representante técnico | Pendiente |
+| 16c | Honorarios del representante técnico y datos del emisor fijos al aprobar | Hecha |
 | 16d | Avisos sin conexión y cerrar sesión en otros dispositivos al cambiar la contraseña | Pendiente |

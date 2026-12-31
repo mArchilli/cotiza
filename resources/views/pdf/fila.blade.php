@@ -19,7 +19,7 @@
     </tr>
 @else
     <tr class="subtotal">
-        <td colspan="5" class="derecha">Subtotal del rubro · {{ Formato::numero($dato['incidencia']) }} % del total</td>
+        <td colspan="5" class="derecha">Subtotal del rubro · {{ Formato::numero($dato['incidencia']) }} % del total{{ $conHonorarios ? ' de obra' : '' }}</td>
         <td class="derecha" style="width: {{ $anchos[5] }}%">{{ Formato::pesos($dato['subtotal']) }}</td>
     </tr>
 @endif

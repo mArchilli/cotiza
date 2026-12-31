@@ -10,7 +10,9 @@ const precio = (valor) => (valor === null ? '—' : formatPesos(valor));
 const cantidad = (valor) => (valor === null ? '—' : formatCantidad(valor));
 const nombreRubro = (rubro) =>
     rubro.numero === null ? rubro.nombre : `${rubro.numero} · ${rubro.nombre}`;
-const incidencia = (rubro) => `${formatNumero(rubro.incidencia)} % del total`;
+// Con honorarios, la incidencia es sobre el total de obra, no sobre el general.
+const incidencia = (rubro, conHonorarios) =>
+    `${formatNumero(rubro.incidencia)} % del total${conHonorarios ? ' de obra' : ''}`;
 
 const COLUMNAS = [
     ['Código', 'text-left'],
@@ -44,7 +46,7 @@ function Fila({ item }) {
  * Cada rubro va en hasta tres grupos para que, al imprimir, el título no quede
  * solo al pie de una hoja ni el subtotal solo arriba de la siguiente.
  */
-function Rubro({ rubro }) {
+function Rubro({ rubro, conHonorarios }) {
     const titulo = (
         <tr className="border-b border-[var(--pdf)] bg-[var(--pdf-suave)]">
             <th
@@ -59,7 +61,7 @@ function Rubro({ rubro }) {
     const subtotal = (
         <tr className="border-b-2 border-[var(--pdf)] font-bold">
             <td colSpan={5} className="py-2 pe-2 text-right">
-                Subtotal del rubro · {incidencia(rubro)}
+                Subtotal del rubro · {incidencia(rubro, conHonorarios)}
             </td>
             <td className="whitespace-nowrap py-2 text-right tabular-nums">
                 {formatPesos(rubro.subtotal)}
@@ -94,6 +96,17 @@ function Rubro({ rubro }) {
     );
 }
 
+function Parcial({ nombre, importe }) {
+    return (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+            <dt>{nombre}</dt>
+            <dd className="ms-auto break-words tabular-nums">
+                {formatPesos(importe)}
+            </dd>
+        </div>
+    );
+}
+
 export default function DocumentoPresupuesto({ documento }) {
     // Los opcionales, solo si están cargados.
     const datos = [
@@ -110,6 +123,7 @@ export default function DocumentoPresupuesto({ documento }) {
 
     // El color de quien emite: es un dato, llega como variable CSS.
     const { principal, letra, suave } = documento.colores;
+    const { honorarios } = documento;
 
     return (
         <article
@@ -122,9 +136,14 @@ export default function DocumentoPresupuesto({ documento }) {
         >
             <header className="border-b-2 border-[var(--pdf)] pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-[var(--pdf)] px-4 py-3 text-[var(--pdf-letra)] print:flex-nowrap print:rounded-none">
-                    <p className="min-w-0 break-words font-titulo text-2xl font-bold">
-                        {documento.emisor}
-                    </p>
+                    <div className="min-w-0 break-words">
+                        <p className="font-titulo text-2xl font-bold">
+                            {documento.emisor}
+                        </p>
+                        {documento.emisorPersona && (
+                            <p className="text-sm">{documento.emisorPersona}</p>
+                        )}
+                    </div>
                     <h2 className="text-lg font-bold">
                         Presupuesto{' '}
                         <span className="whitespace-nowrap tabular-nums">
@@ -165,7 +184,11 @@ export default function DocumentoPresupuesto({ documento }) {
                         </tr>
                     </thead>
                     {documento.rubros.map((rubro) => (
-                        <Rubro key={rubro.id} rubro={rubro} />
+                        <Rubro
+                            key={rubro.id}
+                            rubro={rubro}
+                            conHonorarios={!!honorarios}
+                        />
                     ))}
                 </table>
             )}
@@ -202,15 +225,31 @@ export default function DocumentoPresupuesto({ documento }) {
                             <p className="break-words tabular-nums">
                                 Subtotal {formatPesos(rubro.subtotal)}
                             </p>
-                            <p className="text-sm">{incidencia(rubro)}</p>
+                            <p className="text-sm">
+                                {incidencia(rubro, !!honorarios)}
+                            </p>
                         </div>
                     </section>
                 ))}
             </div>
 
             <div className="mt-6 break-inside-avoid">
+                {honorarios && (
+                    <dl className="mb-2 divide-y divide-superficie-300 px-4 text-lg font-bold">
+                        <Parcial
+                            nombre="Total de obra"
+                            importe={documento.totalObra}
+                        />
+                        <Parcial
+                            nombre={`Honorarios del representante técnico${honorarios.porcentaje === null ? '' : ` (${formatCantidad(honorarios.porcentaje)} %)`}`}
+                            importe={honorarios.importe}
+                        />
+                    </dl>
+                )}
                 <p className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-[var(--pdf)] px-4 py-3 text-[var(--pdf-letra)] print:rounded-none">
-                    <span className="text-2xl font-bold">Total</span>
+                    <span className="text-2xl font-bold">
+                        {honorarios ? 'Total general' : 'Total'}
+                    </span>
                     <span className="break-words text-2xl font-bold tabular-nums sm:text-3xl print:text-2xl">
                         {formatPesos(documento.total)}
                     </span>

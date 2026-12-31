@@ -8,6 +8,7 @@ use App\Http\Requests\PresupuestoRequest;
 use App\Models\Preciario;
 use App\Models\Presupuesto;
 use App\Models\Rubro;
+use App\Presupuestos\AjustePresupuesto;
 use App\Presupuestos\DocumentoPresupuesto;
 use App\Presupuestos\FichaPresupuesto;
 use App\Presupuestos\GestorPresupuestos;
@@ -100,13 +101,16 @@ class PresupuestoController extends Controller
         ]);
     }
 
-    public function vistaPrevia(Presupuesto $presupuesto, DocumentoPresupuesto $documento): Response
+    public function vistaPrevia(Presupuesto $presupuesto, DocumentoPresupuesto $documento, AjustePresupuesto $ajuste): Response
     {
         Gate::authorize('view', $presupuesto);
 
         return Inertia::render('Presupuestos/VistaPrevia', [
             ...$this->paraDocumento($presupuesto, $documento),
-            'ajuste' => $this->ajuste($presupuesto),
+            'ajuste' => $this->ajuste($presupuesto, $ajuste),
+            'honorarios' => $presupuesto->honorarios_tipo
+                ? ['tipo' => $presupuesto->honorarios_tipo->value, 'valor' => $presupuesto->honorarios_valor]
+                : null,
         ]);
     }
 
@@ -213,13 +217,13 @@ class PresupuestoController extends Controller
         ];
     }
 
-    private function ajuste(Presupuesto $presupuesto): ?array
+    private function ajuste(Presupuesto $presupuesto, AjustePresupuesto $ajuste): ?array
     {
         return $presupuesto->ajuste_tipo
             ? [
                 'tipo' => $presupuesto->ajuste_tipo->value,
                 'valor' => $presupuesto->ajuste_valor,
-                'sinAjuste' => $presupuesto->subtotal,
+                'sinAjuste' => $ajuste->totalSinAjuste($presupuesto),
             ]
             : null;
     }

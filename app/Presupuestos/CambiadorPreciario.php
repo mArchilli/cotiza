@@ -43,7 +43,13 @@ class CambiadorPreciario
         }
 
         try {
-            $despues = $this->calculadora->calcular($lineas, $presupuesto->ajuste_tipo, $presupuesto->ajuste_valor);
+            $despues = $this->calculadora->calcular(
+                $lineas,
+                $presupuesto->ajuste_tipo,
+                $presupuesto->ajuste_valor,
+                $presupuesto->honorarios_tipo,
+                $presupuesto->honorarios_valor,
+            );
         } catch (ErrorCalculo $error) {
             $this->fallar($error->getMessage());
         }

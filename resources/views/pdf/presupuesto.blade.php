@@ -13,6 +13,9 @@
         'Precios' => $documento['preciario'].', mes base '.Formato::mes($documento['mesBase']),
     ]);
 
+    // Con honorarios, la incidencia es sobre el total de obra, no sobre el general.
+    $conHonorarios = $documento['honorarios'] !== null;
+
     // El color de quien emite el presupuesto.
     $propio = $documento['colores'];
 
@@ -43,6 +46,7 @@
         .banda { table-layout: fixed; background-color: {{ $propio['principal'] }}; color: {{ $propio['letra'] }}; margin-bottom: 8px; }
         .banda td { padding: 9px 10px; vertical-align: middle; overflow-wrap: break-word; word-wrap: break-word; }
         .banda .emisor { width: 64%; font-size: 17pt; font-weight: bold; }
+        .banda .persona { font-size: 10pt; font-weight: normal; }
         .banda .numero { width: 36%; font-size: 12pt; text-align: right; }
         .encabezado { border-bottom: 2px solid {{ $propio['principal'] }}; margin-bottom: 8px; }
         .encabezado td { padding-bottom: 3px; }
@@ -58,13 +62,14 @@
         .items .derecha { text-align: right; }
         .total { margin-top: 12px; page-break-inside: avoid; }
         .total td { padding: 7px 10px; font-size: 15pt; font-weight: bold; background-color: {{ $propio['principal'] }}; color: {{ $propio['letra'] }}; }
+        .total .parcial td { padding: 5px 10px; font-size: 11pt; background-color: transparent; color: {{ $colores['texto'] }}; border-bottom: 1px solid {{ $colores['bordeSuave'] }}; }
         .total .letras { padding: 6px 0 0; font-size: 10pt; font-weight: normal; background-color: transparent; color: {{ $colores['texto'] }}; }
     </style>
 </head>
 <body>
     <table class="banda">
         <tr>
-            <td class="emisor">{{ $documento['emisor'] }}</td>
+            <td class="emisor">{{ $documento['emisor'] }}@if ($documento['emisorPersona'])<div class="persona">{{ $documento['emisorPersona'] }}</div>@endif</td>
             <td class="numero">Presupuesto {{ $documento['etiqueta'] }}</td>
         </tr>
     </table>
@@ -113,8 +118,18 @@
     </table>
 
     <table class="total">
+        @if ($documento['honorarios'])
+            <tr class="parcial">
+                <td>Total de obra</td>
+                <td style="text-align: right">{{ Formato::pesos($documento['totalObra']) }}</td>
+            </tr>
+            <tr class="parcial">
+                <td>Honorarios del representante técnico{{ $documento['honorarios']['porcentaje'] === null ? '' : ' ('.Formato::cantidad($documento['honorarios']['porcentaje']).' %)' }}</td>
+                <td style="text-align: right">{{ Formato::pesos($documento['honorarios']['importe']) }}</td>
+            </tr>
+        @endif
         <tr>
-            <td>Total</td>
+            <td>{{ $documento['honorarios'] ? 'Total general' : 'Total' }}</td>
             <td style="text-align: right">{{ Formato::pesos($documento['total']) }}</td>
         </tr>
         <tr>

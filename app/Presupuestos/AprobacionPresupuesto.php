@@ -25,12 +25,27 @@ class AprobacionPresupuesto
                 throw ValidationException::withMessages(['aprobar' => 'El total cambió mientras lo mirabas. Revisalo y volvé a aprobar.']);
             }
 
-            $actual->forceFill(['estado' => EstadoPresupuesto::Aprobado, 'aprobado_at' => now()])->save();
+            // El emisor queda fijo: cambiar la cuenta después no altera lo aprobado.
+            $usuario = $actual->usuario;
+
+            $actual->forceFill([
+                'estado' => EstadoPresupuesto::Aprobado,
+                'aprobado_at' => now(),
+                'emisor_empresa' => $usuario->empresa,
+                'emisor_nombre' => $usuario->name,
+                'emisor_color' => $usuario->color_pdf,
+            ])->save();
         });
     }
 
     public function reabrir(Presupuesto $presupuesto): void
     {
-        $presupuesto->forceFill(['estado' => EstadoPresupuesto::Borrador, 'aprobado_at' => null])->save();
+        $presupuesto->forceFill([
+            'estado' => EstadoPresupuesto::Borrador,
+            'aprobado_at' => null,
+            'emisor_empresa' => null,
+            'emisor_nombre' => null,
+            'emisor_color' => null,
+        ])->save();
     }
 }

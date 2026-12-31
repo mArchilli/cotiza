@@ -31,6 +31,8 @@ class GestorPresupuestos
                 'preciario_id' => $preciario->id,
                 'preciario_version_id' => $version->id,
                 'subtotal' => '0.00',
+                'total_obra' => '0.00',
+                'honorarios_importe' => '0.00',
                 'total' => '0.00',
             ])->save();
 
@@ -49,6 +51,9 @@ class GestorPresupuestos
                 'duplicado_de_id' => $original->id,
                 'estado' => EstadoPresupuesto::Borrador,
                 'aprobado_at' => null,
+                'emisor_empresa' => null,
+                'emisor_nombre' => null,
+                'emisor_color' => null,
             ])->save();
 
             foreach ($original->items()->get() as $item) {

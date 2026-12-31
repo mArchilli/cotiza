@@ -28,7 +28,11 @@ class AjustePresupuesto
     {
         $resultado = $this->calcular($presupuesto, $tipo, $valor);
 
-        return ['actual' => $presupuesto->total, 'nuevo' => $resultado->total, 'sinAjuste' => $resultado->subtotal];
+        return [
+            'actual' => $presupuesto->total,
+            'nuevo' => $resultado->total,
+            'sinAjuste' => $this->totalSinAjuste($presupuesto),
+        ];
     }
 
     /** @param  string  $valor  con signo: negativo baja */
@@ -40,6 +44,16 @@ class AjustePresupuesto
     public function quitar(Presupuesto $presupuesto): void
     {
         $this->guardar($presupuesto, null, null);
+    }
+
+    /** El total general que habría sin ajuste: obra más honorarios. */
+    public function totalSinAjuste(Presupuesto $presupuesto): string
+    {
+        return bcadd($presupuesto->subtotal, $this->calculadora->honorarios(
+            $presupuesto->subtotal,
+            $presupuesto->honorarios_tipo,
+            $presupuesto->honorarios_valor,
+        ), 2);
     }
 
     private function guardar(Presupuesto $presupuesto, ?TipoAjuste $tipo, ?string $valor): void
@@ -65,7 +79,13 @@ class AjustePresupuesto
             ->all();
 
         try {
-            $resultado = $this->calculadora->calcular($lineas, $tipo, $valor);
+            $resultado = $this->calculadora->calcular(
+                $lineas,
+                $tipo,
+                $valor,
+                $presupuesto->honorarios_tipo,
+                $presupuesto->honorarios_valor,
+            );
         } catch (ErrorCalculo $error) {
             $this->fallar($error->getMessage().' Probá con un número más chico.');
         }

@@ -9,6 +9,7 @@ use App\Http\Controllers\PresupuestoAjusteController;
 use App\Http\Controllers\PresupuestoAprobacionController;
 use App\Http\Controllers\PresupuestoController;
 use App\Http\Controllers\PresupuestoExportacionController;
+use App\Http\Controllers\PresupuestoHonorariosController;
 use App\Http\Controllers\PresupuestoItemController;
 use App\Http\Controllers\PresupuestoPreciarioController;
 use App\Http\Controllers\ProfileController;
@@ -83,6 +84,9 @@ Route::middleware('auth')->prefix('presupuestos/{presupuesto}')->name('presupues
     Route::get('ajuste', [PresupuestoAjusteController::class, 'probar'])->name('ajuste.probar');
     Route::post('ajuste', [PresupuestoAjusteController::class, 'aplicar'])->name('ajuste.aplicar');
     Route::delete('ajuste', [PresupuestoAjusteController::class, 'quitar'])->name('ajuste.quitar');
+    Route::get('honorarios', [PresupuestoHonorariosController::class, 'probar'])->name('honorarios.probar');
+    Route::post('honorarios', [PresupuestoHonorariosController::class, 'aplicar'])->name('honorarios.aplicar');
+    Route::delete('honorarios', [PresupuestoHonorariosController::class, 'quitar'])->name('honorarios.quitar');
 });
 
 // Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.

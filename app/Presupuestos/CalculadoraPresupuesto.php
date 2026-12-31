@@ -4,6 +4,7 @@ namespace App\Presupuestos;
 
 use App\Enums\ModoPrecio;
 use App\Enums\TipoAjuste;
+use App\Enums\TipoHonorarios;
 use App\Models\Presupuesto;
 use Illuminate\Support\Facades\DB;
 
@@ -11,22 +12,45 @@ use Illuminate\Support\Facades\DB;
 class CalculadoraPresupuesto
 {
     /**
+     * El orden importa: importes base, ajuste global (se reparte solo entre los
+     * ítems), total de obra, honorarios sobre ese total y total general.
+     *
      * @param  array<int|string, LineaCalculo>  $lineas  en el orden del presupuesto
      *
      * @throws ErrorCalculo
      */
-    public function calcular(array $lineas, ?TipoAjuste $tipo = null, ?string $valor = null): ResultadoCalculo
-    {
+    public function calcular(
+        array $lineas,
+        ?TipoAjuste $tipo = null,
+        ?string $valor = null,
+        ?TipoHonorarios $honorariosTipo = null,
+        ?string $honorariosValor = null,
+    ): ResultadoCalculo {
         $base = array_map($this->importeBase(...), $lineas);
         $subtotal = $this->sumar($base);
+        $finales = $base;
+        $totalObra = $subtotal;
 
-        if ($tipo === null || $valor === null) {
-            return new ResultadoCalculo($base, $base, $subtotal, $subtotal);
+        if ($tipo !== null && $valor !== null) {
+            $totalObra = $this->objetivo($subtotal, $tipo, $valor);
+            $finales = $this->repartir($base, $subtotal, $totalObra);
         }
 
-        $objetivo = $this->objetivo($subtotal, $tipo, $valor);
+        $honorarios = $this->honorarios($totalObra, $honorariosTipo, $honorariosValor);
 
-        return new ResultadoCalculo($base, $this->repartir($base, $subtotal, $objetivo), $subtotal, $objetivo);
+        return new ResultadoCalculo($base, $finales, $subtotal, $totalObra, $honorarios, bcadd($totalObra, $honorarios, 2));
+    }
+
+    /** El porcentaje es sobre el total de obra, a 2 decimales; el monto, tal cual. */
+    public function honorarios(string $totalObra, ?TipoHonorarios $tipo, ?string $valor): string
+    {
+        if ($tipo === null || $valor === null) {
+            return '0.00';
+        }
+
+        return $tipo === TipoHonorarios::Monto
+            ? $this->redondear($valor)
+            : $this->redondear(bcdiv(bcmul($totalObra, $valor, 6), '100', 8));
     }
 
     /** Recalcula y guarda los importes y totales de un presupuesto. */
@@ -40,6 +64,8 @@ class CalculadoraPresupuesto
                 $items->map(LineaCalculo::de(...))->all(),
                 $actual->ajuste_tipo,
                 $actual->ajuste_valor,
+                $actual->honorarios_tipo,
+                $actual->honorarios_valor,
             );
 
             foreach ($items as $id => $item) {
@@ -49,7 +75,12 @@ class CalculadoraPresupuesto
                 ])->save();
             }
 
-            $actual->forceFill(['subtotal' => $resultado->subtotal, 'total' => $resultado->total])->save();
+            $actual->forceFill([
+                'subtotal' => $resultado->subtotal,
+                'total_obra' => $resultado->totalObra,
+                'honorarios_importe' => $resultado->honorarios,
+                'total' => $resultado->total,
+            ])->save();
         });
 
         $presupuesto->refresh();

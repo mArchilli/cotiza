@@ -310,10 +310,13 @@ export default function Ver({
                     <div className="min-w-0">
                         {totales.ajusteTipo && (
                             <p className="flex flex-wrap items-center gap-x-3 text-xs tabular-nums text-texto-600">
-                                {textoAjuste({
-                                    tipo: totales.ajusteTipo,
-                                    valor: totales.ajusteValor,
-                                })}
+                                {textoAjuste(
+                                    {
+                                        tipo: totales.ajusteTipo,
+                                        valor: totales.ajusteValor,
+                                    },
+                                    Number(totales.honorarios) > 0,
+                                )}
                                 <Link
                                     href={route(
                                         'presupuestos.vista-previa',
@@ -331,6 +334,14 @@ export default function Ver({
                                 {formatPesos(totales.total)}
                             </span>
                         </p>
+                        {Number(totales.honorarios) > 0 && (
+                            <p className="text-xs tabular-nums text-texto-600">
+                                Incluye honorarios del representante técnico:{' '}
+                                <span className="whitespace-nowrap">
+                                    {formatPesos(totales.honorarios)}
+                                </span>
+                            </p>
+                        )}
                     </div>
                     <PrimaryButton
                         type="button"

@@ -12,6 +12,8 @@ final readonly class ResultadoCalculo
         public array $importesBase,
         public array $importesFinales,
         public string $subtotal,
+        public string $totalObra,
+        public string $honorarios,
         public string $total,
     ) {}
 }

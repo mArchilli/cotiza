@@ -17,9 +17,15 @@ const SENTIDOS = [
     ['bajar', 'Bajar'],
 ];
 
-function Opciones({ nombre, opciones, valor, onElegir }) {
+export function Opciones({
+    nombre,
+    opciones,
+    valor,
+    onElegir,
+    columnas = 'sm:grid-cols-2',
+}) {
     return (
-        <div role="group" aria-label={nombre} className="grid gap-3 sm:grid-cols-2">
+        <div role="group" aria-label={nombre} className={`grid gap-3 ${columnas}`}>
             {opciones.map(([id, texto]) => (
                 <button
                     key={id}
@@ -36,15 +42,18 @@ function Opciones({ nombre, opciones, valor, onElegir }) {
     );
 }
 
-/** "Total subido 20 %" o "Total bajado $ 5.000,00". */
-export function textoAjuste({ tipo, valor }) {
+/**
+ * "Total subido 20 %" o "Total bajado $ 5.000,00". Con honorarios, lo que se
+ * movió es el total de obra.
+ */
+export function textoAjuste({ tipo, valor }, conHonorarios = false) {
     const bajo = Number(valor) < 0;
     const cuanto = Math.abs(Number(valor));
 
-    return `Total ${bajo ? 'bajado' : 'subido'} ${tipo === 'porcentaje' ? `${formatCantidad(cuanto)} %` : formatPesos(cuanto)}`;
+    return `${conHonorarios ? 'Total de obra' : 'Total'} ${bajo ? 'bajado' : 'subido'} ${tipo === 'porcentaje' ? `${formatCantidad(cuanto)} %` : formatPesos(cuanto)}`;
 }
 
-export default function PanelAjuste({ id, total, ajuste }) {
+export default function PanelAjuste({ id, total, ajuste, conHonorarios }) {
     const [tipo, setTipo] = useState(ajuste?.tipo ?? 'porcentaje');
     const [sentido, setSentido] = useState(
         Number(ajuste?.valor) < 0 ? 'bajar' : 'subir',
@@ -121,9 +130,17 @@ export default function PanelAjuste({ id, total, ajuste }) {
             <form onSubmit={aplicar} className="space-y-4">
                 {ajuste && (
                     <p>
-                        <strong>{textoAjuste(ajuste)}.</strong> Sin ese cambio el
+                        <strong>{textoAjuste(ajuste, conHonorarios)}.</strong>{' '}
+                        Sin ese cambio el
                         total es {formatPesos(ajuste.sinAjuste)}. Si aplicás
                         otro, reemplaza a este.
+                    </p>
+                )}
+
+                {conHonorarios && (
+                    <p>
+                        El cambio se hace sobre el total de obra. Los honorarios
+                        se calculan después.
                     </p>
                 )}
 

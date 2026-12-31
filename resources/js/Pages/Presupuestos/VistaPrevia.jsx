@@ -12,8 +12,14 @@ import { useState } from 'react';
 import AvisoAprobado from './AvisoAprobado';
 import Exportar from './Exportar';
 import PanelAjuste from './PanelAjuste';
+import PanelHonorarios from './PanelHonorarios';
 
-export default function VistaPrevia({ presupuesto, documento, ajuste }) {
+export default function VistaPrevia({
+    presupuesto,
+    documento,
+    ajuste,
+    honorarios,
+}) {
     const { errors } = usePage().props;
     const [confirmar, setConfirmar] = useState(false);
     const [enviando, setEnviando] = useState(false);
@@ -63,11 +69,20 @@ export default function VistaPrevia({ presupuesto, documento, ajuste }) {
 
             <div className="mt-4 space-y-4 print:hidden">
                 {!aprobado && (
-                    <PanelAjuste
-                        id={presupuesto.id}
-                        total={documento.total}
-                        ajuste={ajuste}
-                    />
+                    <>
+                        <PanelAjuste
+                            id={presupuesto.id}
+                            total={documento.total}
+                            ajuste={ajuste}
+                            conHonorarios={!!documento.honorarios}
+                        />
+                        <PanelHonorarios
+                            id={presupuesto.id}
+                            totalObra={documento.totalObra}
+                            total={documento.total}
+                            honorarios={honorarios}
+                        />
+                    </>
                 )}
 
                 {errors.aprobar && (

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EstadoPresupuesto;
 use App\Enums\TipoAjuste;
+use App\Enums\TipoHonorarios;
 use Database\Factories\PresupuestoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,10 @@ class Presupuesto extends Model
             'ajuste_tipo' => TipoAjuste::class,
             'ajuste_valor' => 'decimal:4',
             'subtotal' => 'decimal:2',
+            'total_obra' => 'decimal:2',
+            'honorarios_tipo' => TipoHonorarios::class,
+            'honorarios_valor' => 'decimal:4',
+            'honorarios_importe' => 'decimal:2',
             'total' => 'decimal:2',
         ];
     }
@@ -41,6 +46,21 @@ class Presupuesto extends Model
     public function estaAprobado(): bool
     {
         return $this->estado === EstadoPresupuesto::Aprobado;
+    }
+
+    /**
+     * Quién lo emite. Aprobado, lo que se guardó al aprobar; en borrador, los
+     * datos actuales del usuario.
+     *
+     * @return array{empresa: ?string, nombre: string, color: ?string}
+     */
+    public function emisor(): array
+    {
+        if ($this->estaAprobado() && $this->emisor_nombre !== null) {
+            return ['empresa' => $this->emisor_empresa, 'nombre' => $this->emisor_nombre, 'color' => $this->emisor_color];
+        }
+
+        return ['empresa' => $this->usuario->empresa, 'nombre' => $this->usuario->name, 'color' => $this->usuario->color_pdf];
     }
 
     /** "P-0001" */

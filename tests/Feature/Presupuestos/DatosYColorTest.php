@@ -120,13 +120,15 @@ test('un aprobado no los deja editar', function () {
     expect($this->presupuesto->fresh()->plazo_obra)->toBeNull();
 });
 
-test('el encabezado muestra la empresa o, si no tiene, el nombre', function (?string $empresa, string $emisor) {
+test('el encabezado muestra la empresa con el nombre debajo o, si no tiene, el nombre solo', function (?string $empresa, string $emisor, ?string $persona) {
     $this->usuario->update(['empresa' => $empresa]);
 
     expect(documentoDe($this->presupuesto)['emisor'])->toBe($emisor)
-        ->and(htmlDelPdf($this->presupuesto))->toContain('<td class="emisor">'.$emisor.'</td>')
-        ->and(hojaDe($this->presupuesto)->getCell('A1')->getValue())->toBe($emisor);
-})->with([['Obras Sur', 'Obras Sur'], [null, 'Ana Pérez']]);
+        ->and(documentoDe($this->presupuesto)['emisorPersona'])->toBe($persona)
+        ->and(htmlDelPdf($this->presupuesto))->toContain('<td class="emisor">'.$emisor.($persona ? '<div class="persona">'.$persona.'</div>' : '').'</td>')
+        ->and(hojaDe($this->presupuesto)->getCell('A1')->getValue())->toBe($emisor)
+        ->and(hojaDe($this->presupuesto)->getCell('A2')->getValue())->toBe($persona ?? 'Presupuesto '.$this->presupuesto->etiqueta());
+})->with([['Obras Sur', 'Obras Sur', 'Ana Pérez'], [null, 'Ana Pérez', null]]);
 
 test('un contratista no cambia su empresa ni su color desde el perfil', function () {
     $this->patch(route('profile.update'), [
