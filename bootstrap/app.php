@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CerrarSesionSiInactivo;
+use App\Http\Middleware\ExigirCorreo;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoGuardarEnCache;
 use App\Http\Middleware\VerificarRol;
@@ -18,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        /*
+         * El hosting puede recibir HTTPS en un proxy delante de PHP. Solo se le
+         * cree el protocolo: la IP la sigue dando la conexión (el límite de
+         * intentos de ingreso depende de ella).
+         */
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_PROTO);
+
         // Antes que todos: cubre también lo que cortan el login, el CSRF o los límites.
         $middleware->web(prepend: [
             NoGuardarEnCache::class,
@@ -31,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'rol' => VerificarRol::class,
+            'correo' => ExigirCorreo::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

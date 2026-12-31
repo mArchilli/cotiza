@@ -396,6 +396,16 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 
 ## Cuentas
 
+### Ingreso y contraseñas
+
+- **"Recordarme"** (sin marcar por defecto): cookie de 400 días, `HttpOnly` y, en producción, `Secure`. **Sin marcarla, cerrar el navegador cierra la sesión** (`SESSION_EXPIRE_ON_CLOSE`, por defecto `true`); algunos celulares restauran igual la sesión al reabrir, y ahí vence a las 2 horas.
+- Cerrar sesión cambia el `remember_token`: anula "Recordarme" **en todos los dispositivos** de esa cuenta.
+- Cambiar la contraseña desde el perfil **no** cierra otros dispositivos.
+- **Sesión vencida con la pantalla abierta** (`resources/js/lib/sesion.js`): ante un 419 se pide un token nuevo (`/sanctum/csrf-cookie`) y se repite el pedido; con "Recordarme" sigue solo, sin él va al ingreso.
+- **Olvido de contraseña:** con `COTIZA_CORREO_ACTIVO=false` (por defecto) no hay recuperación por correo. Un contratista la recupera con el superadmin: **Contratistas → la cuenta → Reenviar invitación**, y se le pasa el enlace. El superadmin no tiene cómo desde la app (hace falta la consola del servidor).
+- Los campos de contraseña usan siempre `Components/CampoContrasena.jsx` (botón para verla; al enviar vuelve a ocultarse).
+- Ningún campo puede tener letra menor a 16 px (iOS hace zoom). La escala del proyecto ya lo cumple; no usar `maximum-scale` ni `user-scalable=no`.
+
 - **Nadie puede eliminar su propia cuenta**: `DELETE /profile` responde 403. Las bajas las hace el superadmin.
 
 ### Gestión de contratistas (`/admin/contratistas`, solo superadmin)
@@ -416,16 +426,42 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 
 ## Deploy
 
-- Subdominio en hosting compartido de Hostinger.
-- PHP 8.3 o superior en el servidor (en local hoy hay 8.2 y `composer.json` pide `^8.2`).
+Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando, están en `deploy/LEEME.md`.**
+
+### Servidor
+
+- Alias SSH `cotiza-hosting` (puerto 65002, clave ed25519), sin sudo.
+- PHP CLI 8.4 en `/opt/alt/php84/usr/bin/php`, Composer 2, git. **No hay Node**: los assets se compilan en la PC.
+- MySQL: base y usuario `u309866061_cotiza`. **La contraseña vive solo en el `.env` del servidor**, nunca en el repo.
+- **Por ahora no hay correo ni cron:**
+  - `MAIL_MAILER=log`. En producción ese correo **no se registra** (llevaría el enlace para elegir contraseña) y el panel pide pasar el enlace con "Copiar enlace de acceso". "¿Olvidaste tu contraseña?" está oculto y sus rutas dan 404.
+  - No se configura `schedule:run`. Las importaciones viejas se limpian a mano con `php artisan cotiza:limpiar-importaciones`.
+  - Para activar el correo: completar `MAIL_*`, poner `COTIZA_CORREO_ACTIVO=true` en el `.env` y correr `php artisan config:cache`.
 - **Sin queue workers**: nada puede depender de procesos en segundo plano.
-- **Correo:** en Hostinger hay que configurar el SMTP del dominio (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) para que salgan las invitaciones, y `APP_URL` con el subdominio real.
-- Scheduler: hace falta un cron en el hosting, `* * * * * php /ruta/al/proyecto/artisan schedule:run`.
-- PHP tiene que aceptar subidas de al menos 10 MB (`upload_max_filesize` y `post_max_size`).
-- Los assets se compilan en local (`npm run build`). Subir juntos `public/build/`, `public/sw.js`, `public/offline.html`, `public/manifest.webmanifest` y `public/iconos/`.
-- **La instalación como app necesita HTTPS** (en la PC, `localhost` sirve para probar).
-- `public/.htaccess` declara el tipo `application/manifest+json` y sirve `sw.js` y `manifest.webmanifest` con `Cache-Control: no-cache`, para que las actualizaciones lleguen. Verificarlo en Hostinger.
-- **DomPDF** necesita las extensiones `dom`, `mbstring` y `gd` de PHP: **verificarlas en Hostinger**. Además escribe en `storage/fonts/` (lo crea solo; `storage` tiene que ser escribible).
+
+### Estructura en `~/cotiza/` (fuera de la carpeta pública)
+
+`releases/<AAAAMMDD-HHMMSS>-<commit>/`, `current` (enlace a la activa), `shared/.env`, `shared/storage/`, `backups/`, `paquetes/`. La carpeta del subdominio es un enlace a `current/public` (o, si no se puede, un `.htaccess` que reescribe a un enlace `_app`); lo detectado queda en `shared/deploy.conf`.
+
+### Scripts
+
+| Archivo | Qué hace |
+| --- | --- |
+| `deploy/empaquetar.ps1` (PC) | Exige el repo limpio, compila, verifica que los archivos generados no cambien y arma `deploy/salida/cotiza-<commit>.tar.gz` (commit + `public/build`, sin `vendor`) |
+| `deploy/actualizar.sh` (servidor) | `--primera-vez`, `--publicar`, `--ensayo` y la actualización |
+
+- La actualización: composer, backup de la base (se guardan 5), migraciones, cachés, cambio atómico de `current` y verificaciones 9a a 9f. Si algo falla vuelve a la versión anterior y, si hubo migraciones, restaura el backup: **"SE VOLVIÓ ATRÁS"**. Se conservan 3 versiones.
+- Con migraciones pendientes el sitio queda **en mantenimiento** hasta pasar las verificaciones, para que restaurar el backup no borre nada que alguien haya cargado en el medio.
+- Los archivos nuevos que tengan que persistir van en `storage/` (es lo único compartido entre versiones, junto con el `.env`).
+- Cambiar el `.env` del servidor exige `php artisan config:cache`.
+
+### La app en producción
+
+- `APP_ENV=production` fuerza `https` en los enlaces; del proxy se cree solo `X-Forwarded-Proto` (no la IP). `public/.htaccess` redirige a HTTPS.
+- `LOG_STACK=daily`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, `QUEUE_CONNECTION=sync`.
+- **La instalación como app (PWA) necesita HTTPS.** `sw.js` y el manifest se sirven con `Cache-Control: no-cache` (lo verifica el paso 9b).
+- PHP de la web: 8.3 o superior, subidas de 10 MB o más. PDF y Excel piden 512M de memoria; alcanza con 256M.
+- **DomPDF** necesita `dom`, `mbstring` y `gd`, y escribe en `storage/fonts/`.
 
 ## Forma de trabajo
 
@@ -453,6 +489,7 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 - Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPreciarioController`, `PresupuestoAjusteController`, `PresupuestoAprobacionController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
 - Contratistas: `ContratistaController`, `app/Support/Invitaciones.php`, `app/Notifications/`, `app/Listeners/` y `resources/js/Pages/Admin/Contratistas/`
 - Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
+- Deploy: `deploy/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
 - Traducciones: `lang/es/` y `lang/es.json`
 - Textos de pantalla: escritos directo en español en `resources/js/`
@@ -477,5 +514,5 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 | 12 | Vista previa, ajuste del total y aprobación | Hecha |
 | 13 | PDF, compartir y Excel | Hecha |
 | 14 | PWA: app instalable | Hecha |
-| 15 | Simplificación visual y de uso | Pendiente |
-| 16 | Deploy | Pendiente |
+| 15 | Deploy | Scripts listos: se da por hecha cuando la primera instalación funcione |
+| 16 | Simplificación visual y de uso (incluye avisar cuando sin conexión falla guardar un formulario o cerrar sesión) | Pendiente |

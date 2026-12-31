@@ -27,3 +27,6 @@ yarn-error.log
 
 # Caché de fuentes de DomPDF
 /storage/fonts/
+
+# Paquetes de deploy (deploy/empaquetar.ps1)
+/deploy/salida/

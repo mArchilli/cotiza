@@ -22,7 +22,8 @@ class Invitaciones
             'email' => $usuario->email,
         ]);
         $horas = intdiv((int) config('auth.passwords.invitaciones.expire'), 60);
-        $enviado = true;
+        // En producción sin correo configurado no sale nada: se pasa el enlace a mano.
+        $enviado = ! (app()->isProduction() && config('mail.default') === 'log');
 
         try {
             $usuario->notify(new InvitacionContratista($url, $horas));

@@ -70,6 +70,11 @@
         @apply text-texto-500;
     }
 
+    /* Edge pone su propio ojo en las contraseñas: ya está el nuestro. */
+    input::-ms-reveal {
+        display: none;
+    }
+
     /* Foco visible por defecto en todo lo interactivo. */
     :focus-visible {
         @apply outline outline-2 outline-offset-2 outline-acento-500;

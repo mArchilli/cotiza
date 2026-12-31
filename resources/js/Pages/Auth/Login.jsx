@@ -1,3 +1,4 @@
+import CampoContrasena from '@/Components/CampoContrasena';
 import Aviso from '@/Components/Aviso';
 import Checkbox from '@/Components/Checkbox';
 import InputError from '@/Components/InputError';
@@ -53,9 +54,8 @@ export default function Login({ status, canResetPassword }) {
                 <div className="mt-4">
                     <InputLabel htmlFor="password" value="Contraseña" />
 
-                    <TextInput
+                    <CampoContrasena
                         id="password"
-                        type="password"
                         name="password"
                         value={data.password}
                         className="mt-1 block w-full"

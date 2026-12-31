@@ -1,3 +1,4 @@
+import CampoContrasena from '@/Components/CampoContrasena';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -51,9 +52,8 @@ export default function ResetPassword({ token, email, invitacion }) {
                 <div className="mt-4">
                     <InputLabel htmlFor="password" value="Contraseña" />
 
-                    <TextInput
+                    <CampoContrasena
                         id="password"
-                        type="password"
                         name="password"
                         value={data.password}
                         className="mt-1 block w-full"
@@ -71,8 +71,7 @@ export default function ResetPassword({ token, email, invitacion }) {
                         value="Confirmar contraseña"
                     />
 
-                    <TextInput
-                        type="password"
+                    <CampoContrasena
                         id="password_confirmation"
                         name="password_confirmation"
                         value={data.password_confirmation}

@@ -3,6 +3,12 @@
 return [
 
     /*
+     * Sin correo configurado no hay "¿Olvidaste tu contraseña?" (no llegaría
+     * nada). Poner en true en el .env cuando el envío de correo funcione.
+     */
+    'correo_activo' => (bool) env('COTIZA_CORREO_ACTIVO', false),
+
+    /*
      * Datos de la cuenta del dueño, que crea SuperadminSeeder.
      * Se leen acá (y no con env() en el seeder) para que funcionen con config:cache.
      */

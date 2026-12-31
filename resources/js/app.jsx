@@ -1,5 +1,6 @@
 import '../css/app.css';
 import './bootstrap';
+import './lib/sesion';
 // Temprano: "beforeinstallprompt" llega una sola vez.
 import './lib/instalar';
 
