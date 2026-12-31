@@ -6,6 +6,8 @@ export function mensajeDe(error) {
     const { status, data } = error.response ?? {};
 
     if (status === 422) return Object.values(data.errors ?? {})[0]?.[0];
+    // Aprobado mientras se editaba (por ejemplo, desde otra pestaña).
+    if (status === 423) return data.message;
     if (status === 429) return 'Hiciste muchos cambios seguidos. Esperá un momento.';
     if (status === 401 || status === 419) return 'Se venció la sesión. Recargá la página.';
 

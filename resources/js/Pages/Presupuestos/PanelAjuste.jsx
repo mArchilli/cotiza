@@ -1,0 +1,197 @@
+import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
+import SecondaryButton from '@/Components/SecondaryButton';
+import SeccionPlegable from '@/Components/SeccionPlegable';
+import TextInput from '@/Components/TextInput';
+import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
+import { router } from '@inertiajs/react';
+import axios from 'axios';
+import { useEffect, useState } from 'react';
+
+const TIPOS = [
+    ['porcentaje', 'Por porcentaje'],
+    ['monto', 'Por un monto en pesos'],
+];
+const SENTIDOS = [
+    ['subir', 'Subir'],
+    ['bajar', 'Bajar'],
+];
+
+function Opciones({ nombre, opciones, valor, onElegir }) {
+    return (
+        <div role="group" aria-label={nombre} className="grid gap-3 sm:grid-cols-2">
+            {opciones.map(([id, texto]) => (
+                <button
+                    key={id}
+                    type="button"
+                    aria-pressed={valor === id}
+                    onClick={() => onElegir(id)}
+                    className={`rounded-xl border-2 px-4 py-3 text-lg font-bold ${valor === id ? 'border-primario-700 bg-primario-700 text-white' : 'border-primario-600 bg-superficie-50 text-primario-800 hover:bg-primario-50'}`}
+                >
+                    {valor === id && <span aria-hidden="true">✓ </span>}
+                    {texto}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** "Total subido 20 %" o "Total bajado $ 5.000,00". */
+export function textoAjuste({ tipo, valor }) {
+    const bajo = Number(valor) < 0;
+    const cuanto = Math.abs(Number(valor));
+
+    return `Total ${bajo ? 'bajado' : 'subido'} ${tipo === 'porcentaje' ? `${formatCantidad(cuanto)} %` : formatPesos(cuanto)}`;
+}
+
+export default function PanelAjuste({ id, total, ajuste }) {
+    const [tipo, setTipo] = useState(ajuste?.tipo ?? 'porcentaje');
+    const [sentido, setSentido] = useState(
+        Number(ajuste?.valor) < 0 ? 'bajar' : 'subir',
+    );
+    const [valor, setValor] = useState('');
+    // { pedido, nuevo } o { pedido, error }: la cuenta la hace el servidor.
+    const [prueba, setPrueba] = useState(null);
+    const [error, setError] = useState(null);
+    const [enviando, setEnviando] = useState(false);
+
+    const pedido = `${tipo}|${sentido}|${valor}|${total}`;
+    const vigente = prueba?.pedido === pedido ? prueba : null;
+
+    useEffect(() => {
+        setError(null);
+        // Mientras no sea un número, no se consulta.
+        if (parseNumeroAR(valor.replace('%', '')) === null) return;
+
+        const control = new AbortController();
+        const espera = setTimeout(() => {
+            axios
+                .get(route('presupuestos.ajuste.probar', id), {
+                    params: { tipo, sentido, valor },
+                    signal: control.signal,
+                })
+                .then(({ data }) => setPrueba({ pedido, nuevo: data.nuevo }))
+                .catch((e) => {
+                    if (axios.isCancel(e)) return;
+
+                    setPrueba({
+                        pedido,
+                        error:
+                            Object.values(e.response?.data?.errors ?? {})[0]?.[0] ??
+                            e.response?.data?.message ??
+                            'No pudimos hacer la cuenta. Probá de nuevo.',
+                    });
+                });
+        }, 300);
+
+        return () => {
+            clearTimeout(espera);
+            control.abort();
+        };
+    }, [pedido]);
+
+    const opciones = {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => setEnviando(true),
+        onFinish: () => setEnviando(false),
+        onSuccess: () => setValor(''),
+        onError: (errores) => setError(Object.values(errores)[0]),
+    };
+
+    const aplicar = (e) => {
+        e.preventDefault();
+
+        if (valor.trim() === '') {
+            setError('Escribí cuánto querés subir o bajar.');
+            return;
+        }
+
+        router.post(
+            route('presupuestos.ajuste.aplicar', id),
+            { tipo, sentido, valor },
+            opciones,
+        );
+    };
+
+    const mensaje = error ?? vigente?.error;
+
+    return (
+        <SeccionPlegable titulo="¿Querés subir o bajar el total?">
+            <form onSubmit={aplicar} className="space-y-4">
+                {ajuste && (
+                    <p>
+                        <strong>{textoAjuste(ajuste)}.</strong> Sin ese cambio el
+                        total es {formatPesos(ajuste.sinAjuste)}. Si aplicás
+                        otro, reemplaza a este.
+                    </p>
+                )}
+
+                <Opciones
+                    nombre="Cómo cambiarlo"
+                    opciones={TIPOS}
+                    valor={tipo}
+                    onElegir={setTipo}
+                />
+                <Opciones
+                    nombre="Subir o bajar"
+                    opciones={SENTIDOS}
+                    valor={sentido}
+                    onElegir={setSentido}
+                />
+
+                <div className="sm:max-w-xs">
+                    <InputLabel
+                        htmlFor="ajuste"
+                        value={
+                            tipo === 'porcentaje'
+                                ? `¿Qué porcentaje querés ${sentido}?`
+                                : `¿Cuántos pesos querés ${sentido}?`
+                        }
+                    />
+                    <TextInput
+                        id="ajuste"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={valor}
+                        onChange={(e) => setValor(e.target.value)}
+                        aria-describedby="ajuste-error"
+                        className="mt-1 block w-full"
+                    />
+                </div>
+
+                <InputError id="ajuste-error" message={mensaje} />
+
+                <dl aria-live="polite" className="rounded-lg bg-superficie-200 px-4 py-3">
+                    <dt>Total ahora</dt>
+                    <dd className="break-words text-lg font-bold tabular-nums sm:text-xl">
+                        {formatPesos(total)}
+                    </dd>
+                    <dt className="mt-2">Así quedaría</dt>
+                    <dd className="break-words text-xl font-bold tabular-nums text-acento-700 sm:text-2xl">
+                        {vigente?.nuevo ? formatPesos(vigente.nuevo) : '—'}
+                    </dd>
+                </dl>
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                    <SecondaryButton type="submit" disabled={enviando}>
+                        Aplicar
+                    </SecondaryButton>
+                    {ajuste && (
+                        <SecondaryButton
+                            disabled={enviando}
+                            onClick={() =>
+                                router.delete(
+                                    route('presupuestos.ajuste.quitar', id),
+                                    opciones,
+                                )
+                            }
+                        >
+                            Quitar ajuste
+                        </SecondaryButton>
+                    )}
+                </div>
+            </form>
+        </SeccionPlegable>
+    );
+}

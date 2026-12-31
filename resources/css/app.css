@@ -83,6 +83,41 @@
     }
 }
 
+/*
+ * Impresión (hoy, el documento del presupuesto). Sin menú ni botones: eso se
+ * marca con print:hidden. Va en blanco y negro sobre el papel.
+ */
+@page {
+    size: A4;
+    margin: 15mm;
+}
+
+@media print {
+    /* La letra del papel no depende de "Letra más grande". */
+    html,
+    html.letra-grande {
+        font-size: 10pt;
+    }
+
+    body {
+        background: transparent;
+    }
+
+    /* El encabezado de la tabla se repite en cada hoja y las filas no se cortan. */
+    thead {
+        display: table-header-group;
+    }
+
+    tr {
+        break-inside: avoid;
+    }
+
+    /* Las clases de texto traen tamaños mínimos pensados para pantalla. */
+    .documento .text-sm {
+        font-size: 1rem;
+    }
+}
+
 /* Pantallas muy angostas (celular con zoom al 200 %): se corta lo que no entra. */
 @media (max-width: 299px) {
     body,

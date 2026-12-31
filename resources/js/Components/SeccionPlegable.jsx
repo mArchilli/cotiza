@@ -26,9 +26,11 @@ export default function SeccionPlegable({
                 >
                     <span className="flex flex-wrap items-center gap-2">
                         {titulo}
-                        <Insignia tono={cantidad ? tono : 'neutro'}>
-                            {cantidad}
-                        </Insignia>
+                        {cantidad !== undefined && (
+                            <Insignia tono={cantidad ? tono : 'neutro'}>
+                                {cantidad}
+                            </Insignia>
+                        )}
                     </span>
                     <span aria-hidden="true" className="text-xl text-texto-500">
                         {abierto ? '−' : '+'}

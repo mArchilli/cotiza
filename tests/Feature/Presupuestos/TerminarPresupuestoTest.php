@@ -51,6 +51,6 @@ test('la vista previa muestra datos y total, solo al dueño', function () {
 
     $this->actingAs($this->usuario)->get($ruta)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
         ->component('Presupuestos/VistaPrevia')
-        ->where('presupuesto.escuela', $this->presupuesto->escuela)
-        ->where('total', '1234.50'));
+        ->where('documento.escuela', $this->presupuesto->escuela)
+        ->where('documento.total', '1234.50'));
 });

@@ -20,6 +20,7 @@ class PresupuestoFactory extends Factory
             'escuela' => 'EP '.fake()->numberBetween(1, 99),
             'localidad' => fake()->city(),
             'fecha' => '2026-10-01',
+            'estado' => 'borrador',
             'preciario_version_id' => PreciarioVersion::factory(),
             'preciario_id' => fn (array $datos) => PreciarioVersion::find($datos['preciario_version_id'])->preciario_id,
         ];

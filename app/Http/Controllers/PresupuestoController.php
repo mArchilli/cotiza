@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EstadoPresupuesto;
 use App\Http\Requests\PresupuestoRequest;
 use App\Models\Preciario;
 use App\Models\Presupuesto;
 use App\Models\Rubro;
+use App\Presupuestos\DocumentoPresupuesto;
 use App\Presupuestos\FichaPresupuesto;
 use App\Presupuestos\GestorPresupuestos;
 use App\Support\NormalizadorUnidad;
@@ -24,6 +26,7 @@ class PresupuestoController extends Controller
         $preciario = $request->string('preciario')->toString();
         $preciarios = Preciario::orderBy('orden')->get(['id', 'nombre', 'slug']);
         $elegido = $preciarios->firstWhere('slug', $preciario);
+        $estado = EstadoPresupuesto::tryFrom($request->string('estado')->toString());
 
         $presupuestos = Presupuesto::query()
             ->where('user_id', $request->user()->id)
@@ -31,6 +34,7 @@ class PresupuestoController extends Controller
                 ->whereLike('escuela', "%{$buscar}%")
                 ->orWhereLike('localidad', "%{$buscar}%")))
             ->when($elegido, fn ($consulta) => $consulta->where('preciario_id', $elegido->id))
+            ->when($estado, fn ($consulta) => $consulta->where('estado', $estado))
             ->with('preciario')
             ->latest('updated_at')
             ->latest('id')
@@ -41,7 +45,7 @@ class PresupuestoController extends Controller
         return Inertia::render('Presupuestos/Index', [
             'presupuestos' => $presupuestos,
             'preciarios' => $preciarios,
-            'filtros' => ['buscar' => $buscar, 'preciario' => $elegido?->slug ?? ''],
+            'filtros' => ['buscar' => $buscar, 'preciario' => $elegido?->slug ?? '', 'estado' => $estado?->value ?? ''],
         ]);
     }
 
@@ -66,9 +70,15 @@ class PresupuestoController extends Controller
         return redirect()->route('presupuestos.show', $presupuesto)->with('exito', 'Creamos el presupuesto.');
     }
 
-    public function show(Presupuesto $presupuesto, FichaPresupuesto $ficha): Response
+    public function show(Presupuesto $presupuesto, FichaPresupuesto $ficha, DocumentoPresupuesto $documento): Response
     {
         Gate::authorize('view', $presupuesto);
+
+        // Aprobado: la ficha es de solo lectura.
+        if ($presupuesto->estaAprobado()) {
+            return Inertia::render('Presupuestos/Aprobado', $this->paraDocumento($presupuesto, $documento));
+        }
+
         $presupuesto->load('preciario', 'version');
 
         return Inertia::render('Presupuestos/Ver', [
@@ -89,20 +99,13 @@ class PresupuestoController extends Controller
         ]);
     }
 
-    /** Provisoria: la vista previa completa es la fase 12. */
-    public function vistaPrevia(Presupuesto $presupuesto): Response
+    public function vistaPrevia(Presupuesto $presupuesto, DocumentoPresupuesto $documento): Response
     {
         Gate::authorize('view', $presupuesto);
-        $presupuesto->load('preciario', 'version');
 
         return Inertia::render('Presupuestos/VistaPrevia', [
-            'presupuesto' => [
-                ...$this->encabezado($presupuesto),
-                'etiqueta' => $presupuesto->etiqueta(),
-                'preciario' => $presupuesto->preciario->nombre,
-                'mesBase' => $presupuesto->version->mes_base->toDateString(),
-            ],
-            'total' => $presupuesto->total,
+            ...$this->paraDocumento($presupuesto, $documento),
+            'ajuste' => $this->ajuste($presupuesto),
         ]);
     }
 
@@ -190,8 +193,33 @@ class PresupuestoController extends Controller
             'preciario' => $presupuesto->preciario->nombre,
             'preciarioSlug' => $presupuesto->preciario->slug,
             'total' => $presupuesto->total,
+            'estado' => $presupuesto->estado->value,
             'modificado' => $presupuesto->updated_at->toIso8601String(),
         ];
+    }
+
+    /** Lo que necesitan las pantallas que muestran el documento. */
+    private function paraDocumento(Presupuesto $presupuesto, DocumentoPresupuesto $documento): array
+    {
+        return [
+            'presupuesto' => [
+                'id' => $presupuesto->id,
+                'etiqueta' => $presupuesto->etiqueta(),
+                'aprobadoAt' => $presupuesto->aprobado_at?->toIso8601String(),
+            ],
+            'documento' => $documento->armar($presupuesto),
+        ];
+    }
+
+    private function ajuste(Presupuesto $presupuesto): ?array
+    {
+        return $presupuesto->ajuste_tipo
+            ? [
+                'tipo' => $presupuesto->ajuste_tipo->value,
+                'valor' => $presupuesto->ajuste_valor,
+                'sinAjuste' => $presupuesto->subtotal,
+            ]
+            : null;
     }
 
     private function encabezado(Presupuesto $presupuesto): array

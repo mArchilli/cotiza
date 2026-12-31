@@ -1,14 +1,12 @@
 import Aviso from '@/Components/Aviso';
-import DangerButton from '@/Components/DangerButton';
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import GuiaPasos from '@/Components/GuiaPasos';
 import Importe from '@/Components/Importe';
-import ModalConfirmacion from '@/Components/ModalConfirmacion';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { formatDia, formatMes, formatNumero, formatPesos } from '@/lib/formato';
+import { formatDia, formatMes, formatPesos } from '@/lib/formato';
 import { Head, Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
@@ -19,20 +17,14 @@ import ModalCambioPreciario from './Editor/ModalCambioPreciario';
 import ModalItemLibre from './Editor/ModalItemLibre';
 import ModalTerminar, { problemasDe } from './Editor/ModalTerminar';
 import useGuardado from './Editor/useGuardado';
+import OtrasOpciones from './OtrasOpciones';
+import { textoAjuste } from './PanelAjuste';
 
 const AVISOS = {
     guardando: 'Guardando…',
     guardado: 'Guardado ✓',
     error: 'No se pudo guardar, probá de nuevo',
 };
-
-function textoAjuste({ ajusteTipo, ajusteValor, diferencia }) {
-    const monto = `${Number(diferencia) >= 0 ? '+' : ''}${formatPesos(diferencia)}`;
-
-    return ajusteTipo === 'porcentaje'
-        ? `${Number(ajusteValor) >= 0 ? '+' : ''}${formatNumero(ajusteValor)} % (${monto})`
-        : monto;
-}
 
 export default function Ver({
     presupuesto,
@@ -44,7 +36,6 @@ export default function Ver({
     preciosNuevos,
 }) {
     const [modal, setModal] = useState(null);
-    const [enviando, setEnviando] = useState(false);
     const [enfocar, setEnfocar] = useState(null);
     const { estado, enviar, esperar } = useGuardado();
     const [destino, setDestino] = useState(null);
@@ -88,14 +79,6 @@ export default function Ver({
         .flatMap((rubro) => rubro.items)
         .filter((item) => item.revisarPrecio);
     const enfocado = useCallback(() => setEnfocar(null), []);
-
-    const opciones = {
-        onStart: () => setEnviando(true),
-        onFinish: () => {
-            setEnviando(false);
-            setModal(null);
-        },
-    };
 
     // Alta desde el buscador o el modal: el foco va a la fila nueva (o a la que ya estaba).
     // Desde el modal hay que esperar a que se cierre: al hacerlo devuelve el foco a su botón.
@@ -302,29 +285,11 @@ export default function Ver({
                 Agregar ítem que no está en la lista
             </SecondaryButton>
 
-            <div className="mt-8 border-t border-superficie-300 pt-4">
-                <h2 className="text-lg font-bold">Otras opciones</h2>
-                <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-                    <SecondaryButton
-                        disabled={enviando}
-                        onClick={() =>
-                            router.post(
-                                route('presupuestos.duplicar', presupuesto.id),
-                                {},
-                                opciones,
-                            )
-                        }
-                    >
-                        Hacer una copia
-                    </SecondaryButton>
-                    <SecondaryButton
-                        onClick={() => setModal('eliminar')}
-                        className="!border-peligro-600 !text-peligro-700 hover:!bg-peligro-50"
-                    >
-                        Eliminar presupuesto
-                    </SecondaryButton>
-                </div>
-            </div>
+            <OtrasOpciones
+                id={presupuesto.id}
+                etiqueta={presupuesto.etiqueta}
+                escuela={presupuesto.escuela}
+            />
 
             <div className="sticky bottom-0 z-20 -mx-4 mt-6 border-t-2 border-superficie-400 bg-superficie-50 px-4 py-3 shadow-lg sm:mx-0 sm:rounded-t-xl sm:border-x-2">
                 <p
@@ -336,9 +301,20 @@ export default function Ver({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                         {totales.ajusteTipo && (
-                            <p className="text-xs tabular-nums text-texto-600">
-                                Subtotal {formatPesos(totales.subtotal)} ·
-                                Ajuste {textoAjuste(totales)}
+                            <p className="flex flex-wrap items-center gap-x-3 text-xs tabular-nums text-texto-600">
+                                {textoAjuste({
+                                    tipo: totales.ajusteTipo,
+                                    valor: totales.ajusteValor,
+                                })}
+                                <Link
+                                    href={route(
+                                        'presupuestos.vista-previa',
+                                        presupuesto.id,
+                                    )}
+                                    className="enlace"
+                                >
+                                    Cambiar en la vista previa
+                                </Link>
                             </p>
                         )}
                         <p className="flex flex-wrap items-baseline justify-between gap-x-3 sm:justify-start">
@@ -390,31 +366,6 @@ export default function Ver({
                     )
                 }
             />
-
-            <ModalConfirmacion
-                show={modal === 'eliminar'}
-                titulo={`¿Eliminar ${presupuesto.etiqueta}?`}
-                onClose={() => setModal(null)}
-                boton={
-                    <DangerButton
-                        type="button"
-                        disabled={enviando}
-                        onClick={() =>
-                            router.delete(
-                                route('presupuestos.destroy', presupuesto.id),
-                                opciones,
-                            )
-                        }
-                    >
-                        Sí, eliminar el presupuesto
-                    </DangerButton>
-                }
-            >
-                <p>
-                    “{presupuesto.escuela}” deja de aparecer en tus
-                    presupuestos.
-                </p>
-            </ModalConfirmacion>
         </AuthenticatedLayout>
     );
 }

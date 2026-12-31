@@ -74,7 +74,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 
 | Tabla | Modelo | Qué guarda |
 | --- | --- | --- |
-| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
+| `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `estado`, `aprobado_at`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
 | `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden`, `revisar_precio` |
 
 - **Encabezado:** `escuela`, `localidad` y `fecha`, las tres obligatorias (la fecha viene precargada con hoy) más el switch Obra / Fondo Compensador al crear. El listado busca por escuela o localidad y la copia se llama "Copia de <escuela>".
@@ -104,7 +104,7 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 
 ### Editor de ítems
 
-- En la ficha: guía de pasos (1 Datos, 2 Ítems, 3 Revisar y terminar), tarjeta de datos con los botones "Obra" / "Fondo Compensador", buscador e ítems agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final). En celular y tablet cada ítem es una tarjeta; desde 1280 px, tabla. El ajuste se muestra pero se edita recién en la fase 12.
+- En la ficha: guía de pasos (1 Datos, 2 Ítems, 3 Revisar y terminar), tarjeta de datos con los botones "Obra" / "Fondo Compensador", buscador e ítems agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final). En celular y tablet cada ítem es una tarjeta; desde 1280 px, tabla. La barra del total muestra el ajuste aplicado ("Total subido 20 %"); se cambia solo en la vista previa.
 - **Nombres de los modos en pantalla** (`Pages/Presupuestos/modos.js`): `preciario` = "Precio de la lista", `unitario_manual` = "Mi precio por unidad", `total_manual` = "Precio total del ítem". El precio se cambia en la hoja "Cambiar precio" (`Editor/HojaPrecio.jsx`), que guarda al tocar "Listo".
 - Endpoints JSON del dueño (`PresupuestoItemController` → `EditorItems`): `POST items`, `POST items/libre`, `PATCH items/{item}`, `DELETE items/{item}`. Cada cambio bloquea el presupuesto, recalcula y devuelve **todos los rubros y totales** (`FichaPresupuesto`).
 - **Guardado automático** (`Editor/useGuardado.js`): la cantidad se guarda al salir del campo o tras **600 ms** sin escribir, de a un pedido por vez, con aviso "Guardando…" / "Guardado" / "No se pudo guardar, probá de nuevo".
@@ -133,7 +133,36 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 
 - La barra fija de abajo muestra el total y el botón **"Terminar presupuesto"** (la única acción principal de la ficha).
 - Antes espera a que termine el guardado. Si hay ítems sin cantidad (salvo "Precio total del ítem"), con importe 0 o para revisar, o el presupuesto está vacío, muestra "Antes de terminar…" con "Ir al ítem", "Terminar igual" y "Volver". Si no hay problemas, va directo.
-- Lleva a `/presupuestos/{id}/vista-previa` (solo el dueño), **provisoria** hasta la fase 12.
+- Lleva a `/presupuestos/{id}/vista-previa` (solo el dueño).
+
+### Estados y flujo
+
+**Armar → Terminar → Vista previa → (ajustar) → Aprobar.** "Editar" lo devuelve a borrador.
+
+| Estado (`EstadoPresupuesto`) | Qué se puede hacer |
+| --- | --- |
+| `borrador` (al crear y al duplicar) | Todo |
+| `aprobado` (con `aprobado_at`) | Verlo, imprimirlo, copiarlo, eliminarlo y volverlo a borrador |
+
+- **El bloqueo vive en un solo lugar:** `PresupuestoPolicy::update` responde **423** si está aprobado. Todo lo que escriba en un presupuesto tiene que autorizar con `update`. `bootstrap/app.php` convierte el 423 de un formulario en mensaje flash; los pedidos JSON reciben `message`. Los servicios que bloquean la fila (`EditorItems`, `CambiadorPreciario`, `AjustePresupuesto`, `AprobacionPresupuesto`) vuelven a autorizar ya bloqueada.
+- Aprobar (`POST aprobar`) exige al menos un ítem y manda el total que se vio: si cambió, no aprueba. Volver a borrador es `POST reabrir` (permiso `reabrir`) y borra `aprobado_at`.
+- La ficha de un aprobado es otra página (`Pages/Presupuestos/Aprobado.jsx`), de solo lectura. El listado muestra el estado y filtra por él.
+
+### Subir o bajar el total (`AjustePresupuesto`)
+
+- En la vista previa, plegado: por porcentaje o por monto, y "Subir" o "Bajar" (nunca se pide el signo). `GET ajuste` calcula cómo quedaría sin guardar, `POST ajuste` aplica y `DELETE ajuste` quita.
+- Se calcula siempre sobre el total **sin** ajuste: uno nuevo reemplaza al anterior.
+- No se acepta sin importes (subtotal 0) ni si deja el total en negativo. Con un ajuste por monto aplicado, el editor también rechaza quitar importes que dejarían el total en negativo: hay que quitar antes el ajuste.
+
+### Documento del presupuesto
+
+- Datos: `App\Presupuestos\DocumentoPresupuesto`. Pantalla: `Components/DocumentoPresupuesto.jsx`. La fase 13 (PDF y Excel) tiene que usar los mismos datos.
+- **Muestra los precios finales, con el ajuste ya repartido en cada ítem. No hay línea de "ajuste".**
+- Con ajuste (o precio total del ítem), el precio unitario es importe final / cantidad a 2 decimales: cantidad × unitario puede diferir del importe en centavos. El importe es el que vale.
+- Incidencia por rubro: 2 decimales y suma 100 exacto (reparto por mayor resto).
+- Total en letras: `App\Support\NumeroEnLetras`.
+- Desde 1024 px y en papel es una tabla; en celular, cada rubro es un bloque con su lista.
+- **Impresión** (`@media print` en `app.css`): A4 con 15 mm de margen, letra de 10 pt aunque esté "Letra más grande", encabezado de tabla repetido en cada hoja y filas sin cortar. Lo que no va al papel (menú, botones, avisos, panel) lleva `print:hidden`.
 
 ### Privacidad
 
@@ -349,7 +378,7 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
-- Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPreciarioController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
+- Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPreciarioController`, `PresupuestoAjusteController`, `PresupuestoAprobacionController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
 - Contratistas: `ContratistaController`, `app/Support/Invitaciones.php`, `app/Notifications/`, `app/Listeners/` y `resources/js/Pages/Admin/Contratistas/`
 - Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
@@ -373,6 +402,7 @@ La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celula
 | 9 | Editor de ítems | Hecha |
 | 10 | Switch de preciario | Hecha |
 | 11 | Celular y personas mayores, con Terminar presupuesto | Hecha |
-| 12 | Vista previa, ajuste del total y aprobación | Pendiente |
+| 12 | Vista previa, ajuste del total y aprobación | Hecha |
 | 13 | PDF, compartir y Excel | Pendiente |
-| 14 | Deploy | Pendiente |
+| 14 | Simplificación visual y de uso | Pendiente |
+| 15 | Deploy | Pendiente |

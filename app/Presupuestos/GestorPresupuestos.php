@@ -2,6 +2,7 @@
 
 namespace App\Presupuestos;
 
+use App\Enums\EstadoPresupuesto;
 use App\Models\Preciario;
 use App\Models\Presupuesto;
 use App\Models\User;
@@ -46,6 +47,8 @@ class GestorPresupuestos
                 'numero' => $this->siguienteNumero($original->user_id),
                 'escuela' => Str::limit("Copia de {$original->escuela}", 255, ''),
                 'duplicado_de_id' => $original->id,
+                'estado' => EstadoPresupuesto::Borrador,
+                'aprobado_at' => null,
             ])->save();
 
             foreach ($original->items()->get() as $item) {

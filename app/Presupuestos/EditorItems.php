@@ -9,6 +9,7 @@ use App\Models\Presupuesto;
 use App\Models\PresupuestoItem;
 use Closure;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /** Los cambios sobre los ítems. Cada uno recalcula en la misma transacción. */
@@ -119,6 +120,8 @@ class EditorItems
                 // Se releen los datos: la versión del preciario puede haber cambiado.
                 $actual = Presupuesto::whereKey($presupuesto->id)->lockForUpdate()->firstOrFail();
                 $presupuesto->setRawAttributes($actual->getAttributes(), true);
+                // De nuevo, ya bloqueado: pudo aprobarse recién.
+                Gate::authorize('update', $presupuesto);
 
                 $resultado = $cambio();
                 $this->controlarTamanio($presupuesto);
@@ -129,7 +132,10 @@ class EditorItems
                 return $resultado;
             });
         } catch (ErrorCalculo $error) {
-            throw ValidationException::withMessages(['ajuste' => $error->getMessage()]);
+            // Pasa con un ajuste por monto, al bajar o quitar importes.
+            throw ValidationException::withMessages([
+                'ajuste' => $error->getMessage().' Quitá primero el ajuste desde la vista previa.',
+            ]);
         }
     }
 

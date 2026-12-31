@@ -1,64 +1,129 @@
+import Aviso from '@/Components/Aviso';
+import DocumentoPresupuesto from '@/Components/DocumentoPresupuesto';
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import GuiaPasos from '@/Components/GuiaPasos';
-import { claseBotonPrimario } from '@/Components/PrimaryButton';
-import Tarjeta from '@/Components/Tarjeta';
+import ModalConfirmacion from '@/Components/ModalConfirmacion';
+import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { formatDia, formatMes, formatPesos } from '@/lib/formato';
-import { Head, Link } from '@inertiajs/react';
+import { formatPesos } from '@/lib/formato';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import AvisoAprobado from './AvisoAprobado';
+import PanelAjuste from './PanelAjuste';
 
-/** Provisoria: la vista previa completa se arma en la fase 12. */
-export default function VistaPrevia({ presupuesto, total }) {
+export default function VistaPrevia({ presupuesto, documento, ajuste }) {
+    const { errors } = usePage().props;
+    const [confirmar, setConfirmar] = useState(false);
+    const [enviando, setEnviando] = useState(false);
+    const aprobado = !!presupuesto.aprobadoAt;
+    const vacio = documento.rubros.length === 0;
+    const ficha = route('presupuestos.show', presupuesto.id);
+
+    const aprobar = () =>
+        router.post(
+            route('presupuestos.aprobar', presupuesto.id),
+            { total: documento.total },
+            {
+                onStart: () => setEnviando(true),
+                onFinish: () => {
+                    setEnviando(false);
+                    setConfirmar(false);
+                },
+            },
+        );
+
     return (
         <AuthenticatedLayout
             header={
                 <>
-                    <GuiaPasos actual={3} />
+                    {!aprobado && <GuiaPasos actual={3} />}
                     <p className="font-bold tabular-nums text-texto-600">
                         {presupuesto.etiqueta}
                     </p>
-                    <EncabezadoPagina titulo="Revisar y terminar" />
+                    <EncabezadoPagina titulo="Vista previa" />
                 </>
             }
         >
-            <Head title={`Revisar ${presupuesto.etiqueta}`} />
+            <Head title={`${presupuesto.etiqueta} ${documento.escuela}`} />
 
-            <Tarjeta className="max-w-3xl">
-                <dl className="space-y-3">
-                    {[
-                        ['Escuela', presupuesto.escuela],
-                        ['Localidad', presupuesto.localidad],
-                        ['Fecha', formatDia(presupuesto.fecha)],
-                        [
-                            'Precios usados',
-                            `${presupuesto.preciario}, mes base ${formatMes(presupuesto.mesBase)}`,
-                        ],
-                    ].map(([nombre, valor]) => (
-                        <div key={nombre}>
-                            <dt className="text-texto-600">{nombre}</dt>
-                            <dd className="break-words text-lg font-bold">
-                                {valor || '—'}
-                            </dd>
-                        </div>
-                    ))}
-                    <div className="border-t border-superficie-300 pt-3">
-                        <dt className="font-bold">Total</dt>
-                        <dd className="break-words text-3xl font-bold tabular-nums text-acento-700">
-                            {formatPesos(total)}
-                        </dd>
-                    </div>
-                </dl>
-
-                <p className="mt-5 rounded-lg bg-primario-50 px-4 py-3 text-primario-900">
-                    La vista previa completa llega en la próxima fase.
+            {aprobado ? (
+                <AvisoAprobado presupuesto={presupuesto} />
+            ) : (
+                <p className="mb-4 text-lg print:hidden">
+                    Así va a quedar tu presupuesto. Revisalo y, si está bien,
+                    aprobalo.
                 </p>
+            )}
 
-                <Link
-                    href={route('presupuestos.show', presupuesto.id)}
-                    className={`mt-5 ${claseBotonPrimario}`}
-                >
-                    Volver a los ítems
-                </Link>
-            </Tarjeta>
+            {/* Fase 13: en los aprobados, acá van "Compartir PDF" y "Descargar Excel". */}
+
+            <DocumentoPresupuesto documento={documento} />
+
+            <div className="mt-4 space-y-4 print:hidden">
+                {!aprobado && (
+                    <PanelAjuste
+                        id={presupuesto.id}
+                        total={documento.total}
+                        ajuste={ajuste}
+                    />
+                )}
+
+                {errors.aprobar && (
+                    <Aviso tipo="peligro">{errors.aprobar}</Aviso>
+                )}
+                {!aprobado && vacio && (
+                    <Aviso tipo="alerta">
+                        Agregá al menos un ítem antes de aprobar.
+                    </Aviso>
+                )}
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                    {aprobado ? (
+                        <Link href={ficha} className="enlace">
+                            ← Volver al presupuesto
+                        </Link>
+                    ) : (
+                        <>
+                            <PrimaryButton
+                                type="button"
+                                disabled={vacio}
+                                onClick={() => setConfirmar(true)}
+                                className="!text-lg"
+                            >
+                                Aprobar presupuesto
+                            </PrimaryButton>
+                            <SecondaryButton
+                                onClick={() => router.visit(ficha)}
+                                className="!text-lg"
+                            >
+                                Volver a editar
+                            </SecondaryButton>
+                        </>
+                    )}
+                </div>
+            </div>
+
+            <ModalConfirmacion
+                show={confirmar}
+                titulo="¿Aprobar el presupuesto?"
+                onClose={() => setConfirmar(false)}
+                boton={
+                    <PrimaryButton
+                        type="button"
+                        disabled={enviando}
+                        onClick={aprobar}
+                    >
+                        Sí, aprobar
+                    </PrimaryButton>
+                }
+            >
+                <p className="break-words">
+                    Vas a aprobar el presupuesto por{' '}
+                    <strong>{formatPesos(documento.total)}</strong>. Después, si
+                    querés cambiar algo, vas a tener que volver a aprobarlo.
+                </p>
+            </ModalConfirmacion>
         </AuthenticatedLayout>
     );
 }

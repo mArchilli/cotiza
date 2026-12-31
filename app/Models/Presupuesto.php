@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EstadoPresupuesto;
 use App\Enums\TipoAjuste;
 use Database\Factories\PresupuestoFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,16 +19,28 @@ class Presupuesto extends Model
     /** Solo los datos del encabezado: dueño, número, versión y totales los pone el sistema. */
     protected $fillable = ['escuela', 'localidad', 'fecha'];
 
+    protected $attributes = [
+        'estado' => EstadoPresupuesto::Borrador->value,
+    ];
+
     protected function casts(): array
     {
         return [
             'numero' => 'integer',
+            'estado' => EstadoPresupuesto::class,
+            'aprobado_at' => 'datetime',
             'fecha' => 'date',
             'ajuste_tipo' => TipoAjuste::class,
             'ajuste_valor' => 'decimal:4',
             'subtotal' => 'decimal:2',
             'total' => 'decimal:2',
         ];
+    }
+
+    /** Aprobado queda en solo lectura: lo hace cumplir PresupuestoPolicy. */
+    public function estaAprobado(): bool
+    {
+        return $this->estado === EstadoPresupuesto::Aprobado;
     }
 
     /** "P-0001" */

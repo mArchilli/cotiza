@@ -9,6 +9,7 @@ use App\Models\PreciarioVersion;
 use App\Models\Presupuesto;
 use App\Models\PresupuestoItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -97,6 +98,7 @@ class CambiadorPreciario
         try {
             return DB::transaction(function () use ($presupuesto, $destino, $versionVista) {
                 $actual = Presupuesto::whereKey($presupuesto->id)->lockForUpdate()->firstOrFail();
+                Gate::authorize('update', $actual);
                 $version = $this->versionDestino($actual, $destino);
 
                 if ($versionVista !== null && $version->id !== $versionVista) {

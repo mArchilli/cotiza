@@ -5,6 +5,8 @@ use App\Http\Controllers\Admin\ContratistaController;
 use App\Http\Controllers\Admin\ImportacionController;
 use App\Http\Controllers\Admin\PreciarioController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PresupuestoAjusteController;
+use App\Http\Controllers\PresupuestoAprobacionController;
 use App\Http\Controllers\PresupuestoController;
 use App\Http\Controllers\PresupuestoItemController;
 use App\Http\Controllers\PresupuestoPreciarioController;
@@ -70,6 +72,14 @@ Route::middleware('auth')->controller(PresupuestoController::class)->prefix('pre
 Route::middleware('auth')->controller(PresupuestoPreciarioController::class)->prefix('presupuestos/{presupuesto}/preciario')->name('presupuestos.preciario.')->group(function () {
     Route::get('vista-previa', 'vistaPrevia')->name('vista-previa');
     Route::post('/', 'aplicar')->name('aplicar');
+});
+
+Route::middleware('auth')->prefix('presupuestos/{presupuesto}')->name('presupuestos.')->group(function () {
+    Route::post('aprobar', [PresupuestoAprobacionController::class, 'aprobar'])->name('aprobar');
+    Route::post('reabrir', [PresupuestoAprobacionController::class, 'reabrir'])->name('reabrir');
+    Route::get('ajuste', [PresupuestoAjusteController::class, 'probar'])->name('ajuste.probar');
+    Route::post('ajuste', [PresupuestoAjusteController::class, 'aplicar'])->name('ajuste.aplicar');
+    Route::delete('ajuste', [PresupuestoAjusteController::class, 'quitar'])->name('ajuste.quitar');
 });
 
 // Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.

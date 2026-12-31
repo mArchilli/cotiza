@@ -48,8 +48,8 @@ export default function AuthenticatedLayout({ header, children }) {
         route().current(ruta) || (!!tambien && route().current(tambien));
 
     return (
-        <div className="min-h-screen bg-fondo-50">
-            <nav className="bg-primario-800 text-white">
+        <div className="min-h-screen bg-fondo-50 print:min-h-0 print:bg-transparent">
+            <nav className="bg-primario-800 text-white print:hidden">
                 <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
                     <Link
                         href={route('dashboard')}
@@ -214,12 +214,12 @@ export default function AuthenticatedLayout({ header, children }) {
 
             <TransicionPagina>
                 {header && (
-                    <header className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+                    <header className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 print:hidden">
                         {header}
                     </header>
                 )}
 
-                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
                     {children}
                 </main>
             </TransicionPagina>

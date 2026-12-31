@@ -2,6 +2,7 @@ import EncabezadoPagina from '@/Components/EncabezadoPagina';
 import EstadoVacio from '@/Components/EstadoVacio';
 import Importe from '@/Components/Importe';
 import InputLabel from '@/Components/InputLabel';
+import Insignia from '@/Components/Insignia';
 import Paginacion from '@/Components/Paginacion';
 import { claseBotonPrimario } from '@/Components/PrimaryButton';
 import Select from '@/Components/Select';
@@ -13,9 +14,21 @@ import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import InsigniaPreciario from './InsigniaPreciario';
 
+const ESTADOS = {
+    borrador: ['alerta', 'Borrador'],
+    aprobado: ['exito', 'Aprobado'],
+};
+
+function InsigniaEstado({ estado }) {
+    const [tono, texto] = ESTADOS[estado];
+
+    return <Insignia tono={tono}>{texto}</Insignia>;
+}
+
 export default function Index({ presupuestos, preciarios, filtros }) {
     const [buscar, setBuscar] = useState(filtros.buscar);
     const [preciario, setPreciario] = useState(filtros.preciario);
+    const [estado, setEstado] = useState(filtros.estado);
     const primera = useRef(true);
 
     // Filtra al dejar de escribir; siempre vuelve a la primera página.
@@ -31,13 +44,14 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                 {
                     ...(buscar && { buscar }),
                     ...(preciario && { preciario }),
+                    ...(estado && { estado }),
                 },
                 { preserveState: true, preserveScroll: true, replace: true },
             );
         }, 300);
 
         return () => clearTimeout(espera);
-    }, [buscar, preciario]);
+    }, [buscar, preciario, estado]);
 
     const nuevo = (
         <Link
@@ -47,7 +61,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
             Nuevo presupuesto
         </Link>
     );
-    const filtrando = !!(filtros.buscar || filtros.preciario);
+    const filtrando = !!(filtros.buscar || filtros.preciario || filtros.estado);
     const filas = presupuestos.data;
 
     return (
@@ -70,8 +84,8 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                 </EstadoVacio>
             ) : (
                 <>
-                    <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_16rem]">
-                        <div>
+                    <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_16rem_12rem]">
+                        <div className="sm:col-span-2 lg:col-span-1">
                             <InputLabel
                                 htmlFor="buscar"
                                 value="Buscar por escuela o localidad"
@@ -96,6 +110,22 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                 {preciarios.map((p) => (
                                     <option key={p.slug} value={p.slug}>
                                         {p.nombre}
+                                    </option>
+                                ))}
+                            </Select>
+                        </div>
+                        <div>
+                            <InputLabel htmlFor="estado" value="Estado" />
+                            <Select
+                                id="estado"
+                                value={estado}
+                                onChange={(e) => setEstado(e.target.value)}
+                                className="mt-1 block w-full"
+                            >
+                                <option value="">Todos</option>
+                                {Object.entries(ESTADOS).map(([valor, [, texto]]) => (
+                                    <option key={valor} value={valor}>
+                                        {texto}
                                     </option>
                                 ))}
                             </Select>
@@ -133,6 +163,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                     <p className="mt-1 break-words font-bold">
                                         {p.escuela}
                                     </p>
+                                    <InsigniaEstado estado={p.estado} />
                                     <p className="break-words text-sm">
                                         {p.localidad} · {formatDia(p.fecha)}
                                     </p>
@@ -160,6 +191,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                             'Localidad',
                                             'Fecha',
                                             'Preciario',
+                                            'Estado',
                                             'Total',
                                             'Última modificación',
                                         ].map((t) => (
@@ -207,6 +239,9 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                                     slug={p.preciarioSlug}
                                                     nombre={p.preciario}
                                                 />
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <InsigniaEstado estado={p.estado} />
                                             </td>
                                             <td className="px-4 py-3">
                                                 <Importe
