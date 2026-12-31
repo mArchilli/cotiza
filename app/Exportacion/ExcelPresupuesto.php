@@ -42,6 +42,10 @@ class ExcelPresupuesto
     {
         $this->colores = array_map(fn (string $color) => 'FF'.ltrim($color, '#'), Paleta::colores());
         $this->fila = 1;
+        // Los del usuario: "principal", "letra" y "suave".
+        foreach ($documento['colores'] as $nombre => $color) {
+            $this->colores[$nombre] = 'FF'.ltrim($color, '#');
+        }
 
         $libro = new Spreadsheet;
         $libro->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
@@ -67,21 +71,31 @@ class ExcelPresupuesto
 
     private function encabezado(array $documento): void
     {
-        $this->texto('A', 'Presupuesto '.$documento['etiqueta']);
-        $this->hoja->getStyle("A{$this->fila}")->getFont()->setBold(true)->setSize(16)->getColor()->setARGB($this->colores['marca']);
-        $this->fila += 2;
+        foreach ([[$documento['emisor'], 16, 60], ['Presupuesto '.$documento['etiqueta'], 13, 90]] as [$titulo, $tamano, $largo]) {
+            $this->texto('A', $titulo);
+            $this->unir("A{$this->fila}:F{$this->fila}", $titulo, $largo);
+            $this->pintar('principal', 'letra');
+            $this->hoja->getStyle("A{$this->fila}")->getFont()->setBold(true)->setSize($tamano);
+            $this->fila++;
+        }
 
-        $datos = [
-            'Armado por' => implode(' - ', array_filter($documento['autor'])),
+        $this->fila++;
+
+        // Los opcionales, solo si están cargados.
+        $datos = array_filter([
             'Escuela' => $documento['escuela'],
+            'Dirección' => $documento['direccion'],
             'Localidad' => $documento['localidad'],
             'Fecha' => Formato::dia($documento['fecha']),
+            'Plazo de obra' => $documento['plazoObra'],
             'Preciario' => $documento['preciario'],
             'Mes base' => Formato::mes($documento['mesBase']),
-        ];
+        ]);
 
         foreach ($datos as $nombre => $valor) {
             $this->texto('A', $nombre);
+            // "Plazo de obra" no entra en el ancho de la columna de códigos.
+            $this->hoja->getStyle("A{$this->fila}")->getAlignment()->setShrinkToFit(true);
             $this->texto('B', (string) $valor);
             $this->unir("B{$this->fila}:F{$this->fila}", (string) $valor, 100);
             $this->hoja->getStyle("B{$this->fila}")->getFont()->setBold(true);
@@ -99,7 +113,7 @@ class ExcelPresupuesto
 
         $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
         $estilo->getFont()->setBold(true);
-        $estilo->getBorders()->getBottom()->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setARGB($this->colores['borde']);
+        $this->pintar('principal', 'letra');
         $this->hoja->getStyle("D{$this->fila}:F{$this->fila}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         // Queda fijo al desplazarse.
         $this->hoja->freezePane('A'.($this->fila + 1));
@@ -114,7 +128,8 @@ class ExcelPresupuesto
         $this->unir("A{$this->fila}:F{$this->fila}", $nombre, 100);
         $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
         $estilo->getFont()->setBold(true);
-        $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($this->colores['fondoRubro']);
+        $this->pintar('suave');
+        $this->linea('principal');
         $this->fila++;
 
         foreach ($rubro['items'] as $item) {
@@ -134,7 +149,7 @@ class ExcelPresupuesto
         $this->numero('E', bcdiv($rubro['incidencia'], '100', 4), '0.00%');
         $this->importe('F', $rubro['subtotal']);
         $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true);
-        $this->linea('borde');
+        $this->linea('principal');
         $this->fila++;
     }
 
@@ -144,8 +159,7 @@ class ExcelPresupuesto
         $this->texto('A', 'Total');
         $this->importe('F', $documento['total']);
         $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getFont()->setBold(true)->setSize(14);
-        $this->hoja->getStyle("A{$this->fila}:F{$this->fila}")->getBorders()->getTop()
-            ->setBorderStyle(Border::BORDER_THICK)->getColor()->setARGB($this->colores['marca']);
+        $this->pintar('principal', 'letra');
         $this->fila++;
 
         $this->texto('A', $documento['totalEnLetras']);
@@ -208,6 +222,17 @@ class ExcelPresupuesto
 
         if ($renglones > 1) {
             $this->hoja->getRowDimension($this->fila)->setRowHeight($renglones * 15);
+        }
+    }
+
+    /** Fondo de toda la fila y, si va, color de la letra. */
+    private function pintar(string $fondo, ?string $letra = null): void
+    {
+        $estilo = $this->hoja->getStyle("A{$this->fila}:F{$this->fila}");
+        $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB($this->colores[$fondo]);
+
+        if ($letra !== null) {
+            $estilo->getFont()->getColor()->setARGB($this->colores[$letra]);
         }
     }
 

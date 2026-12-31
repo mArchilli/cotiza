@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exportacion\Paleta;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,8 @@ class ProfileController extends Controller
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
+            'emisor' => $request->user()->only('empresa', 'color_pdf'),
+            'coloresPdf' => $request->user()->esSuperadmin() ? Paleta::paraElegir() : null,
         ]);
     }
 

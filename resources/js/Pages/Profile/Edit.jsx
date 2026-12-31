@@ -5,7 +5,7 @@ import { Head } from '@inertiajs/react';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
-export default function Edit({ mustVerifyEmail, status }) {
+export default function Edit({ mustVerifyEmail, status, emisor, coloresPdf }) {
     return (
         <AuthenticatedLayout header={<EncabezadoPagina titulo="Mi perfil" />}>
             <Head title="Mi perfil" />
@@ -15,6 +15,8 @@ export default function Edit({ mustVerifyEmail, status }) {
                     <UpdateProfileInformationForm
                         mustVerifyEmail={mustVerifyEmail}
                         status={status}
+                        emisor={emisor}
+                        coloresPdf={coloresPdf}
                         className="max-w-xl"
                     />
                 </Tarjeta>

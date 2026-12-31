@@ -3,12 +3,18 @@
 
     // Mismo contenido y orden que Components/DocumentoPresupuesto.jsx.
     // DomPDF: nada de flexbox ni variables de CSS; tablas y CSS simple.
-    $datos = [
+    // Los opcionales, solo si están cargados.
+    $datos = array_filter([
         'Escuela' => $documento['escuela'],
+        'Dirección' => $documento['direccion'],
         'Localidad' => $documento['localidad'],
         'Fecha' => Formato::dia($documento['fecha']),
+        'Plazo de obra' => $documento['plazoObra'],
         'Precios' => $documento['preciario'].', mes base '.Formato::mes($documento['mesBase']),
-    ];
+    ]);
+
+    // El color de quien emite el presupuesto.
+    $propio = $documento['colores'];
 
     // Anchos de columna, en %. Los usan la tabla y los bloques que no se cortan.
     $anchos = [10, 33, 8, 10, 19, 20];
@@ -34,39 +40,40 @@
         table { width: 100%; border-collapse: collapse; }
         td, th { vertical-align: top; text-align: left; padding: 0; }
         .secundario { color: {{ $colores['secundario'] }}; }
-        .titulo { font-size: 17pt; font-weight: bold; color: {{ $colores['marca'] }}; }
-        .encabezado { border-bottom: 2px solid {{ $colores['borde'] }}; margin-bottom: 8px; }
-        .encabezado td { padding-bottom: 6px; }
+        .banda { table-layout: fixed; background-color: {{ $propio['principal'] }}; color: {{ $propio['letra'] }}; margin-bottom: 8px; }
+        .banda td { padding: 9px 10px; vertical-align: middle; overflow-wrap: break-word; word-wrap: break-word; }
+        .banda .emisor { width: 64%; font-size: 17pt; font-weight: bold; }
+        .banda .numero { width: 36%; font-size: 12pt; text-align: right; }
+        .encabezado { border-bottom: 2px solid {{ $propio['principal'] }}; margin-bottom: 8px; }
+        .encabezado td { padding-bottom: 3px; }
         .items { table-layout: fixed; }
         .items thead { display: table-header-group; }
         .items tr { page-break-inside: avoid; }
         .items .bloque > td { padding: 0; }
         .items th, .items td { padding: 4px 3px; overflow-wrap: break-word; word-wrap: break-word; }
-        .items th { font-size: 8.5pt; color: {{ $colores['secundario'] }}; border-bottom: 2px solid {{ $colores['borde'] }}; vertical-align: bottom; }
+        .items th { font-size: 8.5pt; background-color: {{ $propio['principal'] }}; color: {{ $propio['letra'] }}; vertical-align: bottom; }
         .items .item td { border-bottom: 1px solid {{ $colores['bordeSuave'] }}; }
-        .items .rubro td { background-color: {{ $colores['fondoRubro'] }}; font-weight: bold; border-bottom: 1px solid {{ $colores['borde'] }}; }
-        .items .subtotal td { font-weight: bold; border-bottom: 2px solid {{ $colores['borde'] }}; }
+        .items .rubro td { background-color: {{ $propio['suave'] }}; font-weight: bold; border-bottom: 1px solid {{ $propio['principal'] }}; }
+        .items .subtotal td { font-weight: bold; border-bottom: 2px solid {{ $propio['principal'] }}; }
         .items .derecha { text-align: right; }
-        .total { margin-top: 12px; border-top: 3px solid {{ $colores['marca'] }}; page-break-inside: avoid; }
-        .total td { padding-top: 6px; font-size: 15pt; font-weight: bold; }
-        .total .letras { font-size: 10pt; font-weight: normal; }
+        .total { margin-top: 12px; page-break-inside: avoid; }
+        .total td { padding: 7px 10px; font-size: 15pt; font-weight: bold; background-color: {{ $propio['principal'] }}; color: {{ $propio['letra'] }}; }
+        .total .letras { padding: 6px 0 0; font-size: 10pt; font-weight: normal; background-color: transparent; color: {{ $colores['texto'] }}; }
     </style>
 </head>
 <body>
-    <table class="encabezado">
+    <table class="banda">
         <tr>
-            <td class="titulo">Presupuesto {{ $documento['etiqueta'] }}</td>
-            <td style="text-align: right">
-                <strong>{{ $documento['autor']['nombre'] }}</strong>
-                @if ($documento['autor']['empresa'])
-                    <br>{{ $documento['autor']['empresa'] }}
-                @endif
-            </td>
+            <td class="emisor">{{ $documento['emisor'] }}</td>
+            <td class="numero">Presupuesto {{ $documento['etiqueta'] }}</td>
         </tr>
+    </table>
+
+    <table class="encabezado">
         @foreach ($datos as $nombre => $valor)
             <tr>
-                <td colspan="2" style="padding-bottom: 3px">
-                    <span class="secundario">{{ $nombre }}:</span> <strong>{{ $valor ?: '—' }}</strong>
+                <td>
+                    <span class="secundario">{{ $nombre }}:</span> <strong>{{ $valor }}</strong>
                 </td>
             </tr>
         @endforeach

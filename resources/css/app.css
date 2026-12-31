@@ -166,6 +166,12 @@
         break-inside: avoid;
     }
 
+    /* Sin esto el navegador no imprime los fondos y la letra clara se pierde. */
+    .documento * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
     /* Las clases de texto traen tamaños mínimos pensados para pantalla. */
     .documento .text-sm {
         font-size: 1rem;

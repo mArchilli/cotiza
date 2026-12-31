@@ -120,7 +120,7 @@ test('el documento muestra los precios ya ajustados', function () {
         ->and($fila['importe'])->toBe('220.00')
         ->and($documento['total'])->toBe('440.00')
         ->and($documento['totalEnLetras'])->toBe('Son pesos cuatrocientos cuarenta con 00/100')
-        ->and($documento['autor'])->toBe(['nombre' => 'Ana Pérez', 'empresa' => 'Obras Sur'])
+        ->and($documento['emisor'])->toBe('Obras Sur')
         ->and($documento)->not->toHaveKey('ajuste');
 });
 

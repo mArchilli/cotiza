@@ -33,7 +33,7 @@ const acciones = {
     },
 };
 
-export default function Editar({ contratista, invitacion }) {
+export default function Editar({ contratista, invitacion, coloresPdf }) {
     const { data, setData, put, processing, errors } = useForm(
         Object.fromEntries(
             Object.keys(vacio).map((k) => [k, contratista[k] ?? '']),
@@ -108,7 +108,12 @@ export default function Editar({ contratista, invitacion }) {
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,36rem)_1fr]">
                 <Tarjeta>
                     <form onSubmit={guardar} className="space-y-5">
-                        <Campos data={data} setData={setData} errors={errors} />
+                        <Campos
+                            data={data}
+                            setData={setData}
+                            errors={errors}
+                            coloresPdf={coloresPdf}
+                        />
                         <PrimaryButton disabled={processing}>
                             Guardar cambios
                         </PrimaryButton>

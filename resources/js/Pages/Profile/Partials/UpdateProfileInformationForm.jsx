@@ -1,3 +1,4 @@
+import CampoColorPdf from '@/Components/CampoColorPdf';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -7,14 +8,22 @@ import { Link, useForm, usePage } from '@inertiajs/react';
 export default function UpdateProfileInformation({
     mustVerifyEmail,
     status,
+    emisor,
+    coloresPdf,
     className = '',
 }) {
     const user = usePage().props.auth.user;
+    // Solo el superadmin cambia su empresa y su color: le llegan los colores.
+    const propios = !!coloresPdf;
 
     const { data, setData, patch, errors, processing } =
         useForm({
             name: user.name,
             email: user.email,
+            ...(propios && {
+                empresa: emisor.empresa ?? '',
+                color_pdf: emisor.color_pdf ?? '',
+            }),
         });
 
     const submit = (e) => {
@@ -67,6 +76,57 @@ export default function UpdateProfileInformation({
 
                     <InputError className="mt-2" message={errors.email} />
                 </div>
+
+                {propios ? (
+                    <>
+                        <div>
+                            <InputLabel
+                                htmlFor="empresa"
+                                value="Nombre de la empresa"
+                            />
+                            <TextInput
+                                id="empresa"
+                                className="mt-1 block w-full"
+                                value={data.empresa}
+                                onChange={(e) =>
+                                    setData('empresa', e.target.value)
+                                }
+                                maxLength={255}
+                                autoComplete="organization"
+                                aria-describedby="empresa-ayuda"
+                            />
+                            <p id="empresa-ayuda" className="mt-1 text-texto-600">
+                                Es el nombre que aparece arriba en sus
+                                presupuestos y PDF
+                            </p>
+                            <InputError
+                                className="mt-2"
+                                message={errors.empresa}
+                            />
+                        </div>
+
+                        <CampoColorPdf
+                            valor={data.color_pdf}
+                            onElegir={(color) => setData('color_pdf', color)}
+                            colores={coloresPdf}
+                            emisor={data.empresa || data.name}
+                            error={errors.color_pdf}
+                        />
+                    </>
+                ) : (
+                    <div>
+                        <p className="font-bold text-texto-800">
+                            Nombre de la empresa
+                        </p>
+                        <p className="break-words text-lg">
+                            {emisor.empresa || 'Sin empresa cargada'}
+                        </p>
+                        <p className="text-texto-600">
+                            Es el nombre que aparece arriba en tus presupuestos.
+                            La carga el administrador.
+                        </p>
+                    </div>
+                )}
 
                 {mustVerifyEmail && user.email_verified_at === null && (
                     <div>

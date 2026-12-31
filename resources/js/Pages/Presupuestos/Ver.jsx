@@ -132,6 +132,14 @@ export default function Ver({
                         ['Escuela', presupuesto.escuela],
                         ['Localidad', presupuesto.localidad],
                         ['Fecha', formatDia(presupuesto.fecha)],
+                        // Los opcionales, solo si están cargados.
+                        ...[
+                            [
+                                'Dirección del establecimiento',
+                                presupuesto.direccion_establecimiento,
+                            ],
+                            ['Plazo de obra', presupuesto.plazo_obra],
+                        ].filter(([, valor]) => valor),
                     ].map(([nombre, valor]) => (
                         <div key={nombre} className="min-w-0">
                             <dt className="text-texto-600">{nombre}</dt>

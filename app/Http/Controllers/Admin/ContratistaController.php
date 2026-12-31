@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Rol;
+use App\Exportacion\Paleta;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ContratistaRequest;
 use App\Models\User;
@@ -53,7 +54,7 @@ class ContratistaController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Admin/Contratistas/Crear');
+        return Inertia::render('Admin/Contratistas/Crear', ['coloresPdf' => Paleta::paraElegir()]);
     }
 
     public function store(ContratistaRequest $request): RedirectResponse
@@ -71,12 +72,13 @@ class ContratistaController extends Controller
     {
         return Inertia::render('Admin/Contratistas/Editar', [
             'contratista' => [
-                ...$contratista->only('id', 'name', 'email', 'empresa', 'telefono', 'notas_internas', 'activo'),
+                ...$contratista->only('id', 'name', 'email', 'empresa', 'color_pdf', 'telefono', 'notas_internas', 'activo'),
                 'ultimoAcceso' => $contratista->ultimo_acceso_at?->toIso8601String(),
                 'alta' => $contratista->created_at->toIso8601String(),
                 // Solo la cantidad: el contenido es privado de cada uno.
                 'presupuestos' => $contratista->presupuestos()->count(),
             ],
+            'coloresPdf' => Paleta::paraElegir(),
             // Solo llega justo después de crear o reenviar.
             'invitacion' => $request->session()->get('invitacion'),
         ]);

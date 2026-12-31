@@ -227,7 +227,7 @@ class PresupuestoController extends Controller
     private function encabezado(Presupuesto $presupuesto): array
     {
         return [
-            ...$presupuesto->only('id', 'escuela', 'localidad'),
+            ...$presupuesto->only('id', 'escuela', 'localidad', 'direccion_establecimiento', 'plazo_obra'),
             'fecha' => $presupuesto->fecha->toDateString(),
         ];
     }

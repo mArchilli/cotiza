@@ -46,18 +46,18 @@ function Fila({ item }) {
  */
 function Rubro({ rubro }) {
     const titulo = (
-        <tr className="border-b-2 border-superficie-400">
+        <tr className="border-b border-[var(--pdf)] bg-[var(--pdf-suave)]">
             <th
                 colSpan={6}
                 scope="colgroup"
-                className="pb-1 pt-4 text-left font-titulo text-lg font-bold"
+                className="px-2 py-2 text-left font-titulo text-lg font-bold"
             >
                 {nombreRubro(rubro)}
             </th>
         </tr>
     );
     const subtotal = (
-        <tr className="border-b-2 border-superficie-400 font-bold">
+        <tr className="border-b-2 border-[var(--pdf)] font-bold">
             <td colSpan={5} className="py-2 pe-2 text-right">
                 Subtotal del rubro · {incidencia(rubro)}
             </td>
@@ -95,36 +95,48 @@ function Rubro({ rubro }) {
 }
 
 export default function DocumentoPresupuesto({ documento }) {
+    // Los opcionales, solo si están cargados.
     const datos = [
         ['Escuela', documento.escuela],
+        ['Dirección', documento.direccion],
         ['Localidad', documento.localidad],
         ['Fecha', formatDia(documento.fecha)],
+        ['Plazo de obra', documento.plazoObra],
         [
             'Precios',
             `${documento.preciario}, mes base ${formatMes(documento.mesBase)}`,
         ],
-    ];
+    ].filter(([, valor]) => valor);
+
+    // El color de quien emite: es un dato, llega como variable CSS.
+    const { principal, letra, suave } = documento.colores;
 
     return (
-        <article className="documento rounded-xl border border-superficie-300 bg-superficie-50 p-4 sm:p-6 print:rounded-none print:border-0 print:bg-transparent print:p-0">
-            <header className="border-b-2 border-superficie-400 pb-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 print:flex-nowrap">
-                    <h2 className="text-2xl font-bold">
+        <article
+            style={{
+                '--pdf': principal,
+                '--pdf-letra': letra,
+                '--pdf-suave': suave,
+            }}
+            className="documento rounded-xl border border-superficie-300 bg-superficie-50 p-4 sm:p-6 print:rounded-none print:border-0 print:bg-transparent print:p-0"
+        >
+            <header className="border-b-2 border-[var(--pdf)] pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-[var(--pdf)] px-4 py-3 text-[var(--pdf-letra)] print:flex-nowrap print:rounded-none">
+                    <p className="min-w-0 break-words font-titulo text-2xl font-bold">
+                        {documento.emisor}
+                    </p>
+                    <h2 className="text-lg font-bold">
                         Presupuesto{' '}
                         <span className="whitespace-nowrap tabular-nums">
                             {documento.etiqueta}
                         </span>
                     </h2>
-                    <p className="min-w-0 break-words sm:text-right">
-                        <strong className="block">{documento.autor.nombre}</strong>
-                        {documento.autor.empresa}
-                    </p>
                 </div>
                 <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 print:grid-cols-2">
                     {datos.map(([nombre, valor]) => (
                         <div key={nombre} className="min-w-0 break-words">
                             <dt className="inline text-texto-600">{nombre}: </dt>
-                            <dd className="inline font-bold">{valor || '—'}</dd>
+                            <dd className="inline font-bold">{valor}</dd>
                         </div>
                     ))}
                 </dl>
@@ -140,12 +152,12 @@ export default function DocumentoPresupuesto({ documento }) {
             {documento.rubros.length > 0 && (
                 <table className="mt-4 hidden w-full text-sm lg:table print:table">
                     <thead>
-                        <tr className="border-b-2 border-superficie-400 text-texto-600">
+                        <tr className="bg-[var(--pdf)] text-[var(--pdf-letra)]">
                             {COLUMNAS.map(([nombre, lado]) => (
                                 <th
                                     key={nombre}
                                     scope="col"
-                                    className={`py-2 pe-2 align-bottom font-bold last:pe-0 ${lado}`}
+                                    className={`px-1 py-2 align-bottom font-bold first:ps-2 last:pe-2 ${lado}`}
                                 >
                                     {nombre}
                                 </th>
@@ -162,7 +174,7 @@ export default function DocumentoPresupuesto({ documento }) {
             <div className="mt-4 space-y-6 lg:hidden print:hidden">
                 {documento.rubros.map((rubro) => (
                     <section key={rubro.id}>
-                        <h3 className="break-words border-b-2 border-superficie-400 pb-1 text-lg font-bold">
+                        <h3 className="break-words border-b-2 border-[var(--pdf)] bg-[var(--pdf-suave)] px-2 py-1 text-lg font-bold">
                             {nombreRubro(rubro)}
                         </h3>
                         <ul className="divide-y divide-superficie-300">
@@ -186,7 +198,7 @@ export default function DocumentoPresupuesto({ documento }) {
                                 </li>
                             ))}
                         </ul>
-                        <div className="border-t-2 border-superficie-400 pt-2 text-right font-bold">
+                        <div className="border-t-2 border-[var(--pdf)] pt-2 text-right font-bold">
                             <p className="break-words tabular-nums">
                                 Subtotal {formatPesos(rubro.subtotal)}
                             </p>
@@ -196,14 +208,14 @@ export default function DocumentoPresupuesto({ documento }) {
                 ))}
             </div>
 
-            <div className="mt-6 break-inside-avoid border-t-4 border-primario-800 pt-3">
-                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <div className="mt-6 break-inside-avoid">
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-[var(--pdf)] px-4 py-3 text-[var(--pdf-letra)] print:rounded-none">
                     <span className="text-2xl font-bold">Total</span>
                     <span className="break-words text-2xl font-bold tabular-nums sm:text-3xl print:text-2xl">
                         {formatPesos(documento.total)}
                     </span>
                 </p>
-                <p className="mt-1 break-words">{documento.totalEnLetras}</p>
+                <p className="mt-2 break-words">{documento.totalEnLetras}</p>
             </div>
         </article>
     );

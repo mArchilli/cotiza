@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Presupuestos\CalculadoraPresupuesto;
 use App\Presupuestos\DocumentoPresupuesto;
 use App\Support\Formato;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -71,7 +72,7 @@ test('PDF y Excel: ni en borrador ni para otra persona', function (string $ruta)
 test('la plantilla del PDF muestra lo mismo que el documento', function () {
     $html = view('pdf.presupuesto', ['documento' => $this->documento, 'colores' => Paleta::colores()])->render();
 
-    expect($html)->toContain('EP N° 5 &quot;Ñandú&quot;', 'ALBAÑILERÍA', 'Ana Pérez', 'Obras Sur', '100,00 % del total')
+    expect($html)->toContain('EP N° 5 &quot;Ñandú&quot;', 'ALBAÑILERÍA', 'Obras Sur', '100,00 % del total')
         ->toContain(e($this->documento['totalEnLetras']), Formato::pesos($this->documento['total']));
 
     foreach ($this->documento['rubros'][0]['items'] as $item) {
@@ -96,7 +97,7 @@ test('el Excel tiene los mismos importes, como valores', function () {
 
     expect($textos)->toContain(
         'Presupuesto '.$this->documento['etiqueta'],
-        'Ana Pérez - Obras Sur',
+        'Obras Sur',
         'EP N° 5 "Ñandú"',
         $this->documento['localidad'],
         $this->documento['preciario'],
@@ -154,7 +155,8 @@ test('el script de la paleta genera los colores que usan el PDF y el Excel', fun
     unlink($destino);
 
     // La commiteada está al día con tailwind.config.js.
-    expect($generada)->toBe(Paleta::colores());
+    expect($generada)->toBe(File::json(resource_path('pdf/paleta.json')));
+    $generada = Paleta::colores();
 
     preg_match_all('/\$colores\[\'(\w+)\'\]/', file_get_contents(resource_path('views/pdf/presupuesto.blade.php')), $usados);
     expect(array_diff(array_unique($usados[1]), array_keys($generada)))->toBeEmpty()

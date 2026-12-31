@@ -15,6 +15,7 @@ class PdfPresupuesto
     public function generar(array $documento): string
     {
         File::ensureDirectoryExists(storage_path('fonts'));
+        // Los de la paleta; los del usuario vienen en $documento['colores'].
         $colores = Paleta::colores();
 
         $pdf = Pdf::setOption([

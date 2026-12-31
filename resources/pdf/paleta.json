@@ -4,5 +4,40 @@
     "borde": "#C9C0B2",
     "bordeSuave": "#E2DBD0",
     "marca": "#12404D",
-    "fondoRubro": "#EFF8FA"
+    "fondoRubro": "#EFF8FA",
+    "blanco": "#FFFFFF",
+    "sugeridos": [
+        {
+            "nombre": "Azul petróleo",
+            "color": "#12404D"
+        },
+        {
+            "nombre": "Turquesa",
+            "color": "#1C6274"
+        },
+        {
+            "nombre": "Terracota",
+            "color": "#8F3D28"
+        },
+        {
+            "nombre": "Verde",
+            "color": "#32572B"
+        },
+        {
+            "nombre": "Bordó",
+            "color": "#78222D"
+        },
+        {
+            "nombre": "Marrón",
+            "color": "#6D553A"
+        },
+        {
+            "nombre": "Gris oscuro",
+            "color": "#514B43"
+        },
+        {
+            "nombre": "Amarillo",
+            "color": "#EDC24C"
+        }
+    ]
 }

@@ -17,7 +17,7 @@ class Presupuesto extends Model
     use HasFactory, SoftDeletes;
 
     /** Solo los datos del encabezado: dueño, número, versión y totales los pone el sistema. */
-    protected $fillable = ['escuela', 'localidad', 'fecha'];
+    protected $fillable = ['escuela', 'localidad', 'fecha', 'direccion_establecimiento', 'plazo_obra'];
 
     protected $attributes = [
         'estado' => EstadoPresupuesto::Borrador->value,

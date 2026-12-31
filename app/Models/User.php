@@ -25,6 +25,7 @@ class User extends Authenticatable
         'email',
         'password',
         'empresa',
+        'color_pdf',
         'telefono',
         'notas_internas',
     ];

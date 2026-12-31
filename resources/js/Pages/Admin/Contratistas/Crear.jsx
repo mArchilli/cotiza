@@ -5,7 +5,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 import Campos, { vacio } from './Campos';
 
-export default function Crear() {
+export default function Crear({ coloresPdf }) {
     const { data, setData, post, processing, errors } = useForm(vacio);
 
     const enviar = (e) => {
@@ -25,7 +25,12 @@ export default function Crear() {
                         No hace falta una contraseña: le mandamos una invitación
                         por correo para que la elija.
                     </p>
-                    <Campos data={data} setData={setData} errors={errors} />
+                    <Campos
+                        data={data}
+                        setData={setData}
+                        errors={errors}
+                        coloresPdf={coloresPdf}
+                    />
                     <PrimaryButton disabled={processing}>
                         {processing ? 'Creando…' : 'Crear y enviar invitación'}
                     </PrimaryButton>

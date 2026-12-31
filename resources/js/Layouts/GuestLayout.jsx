@@ -33,12 +33,14 @@ export default function GuestLayout({ children }) {
 
             <main className="flex flex-1 flex-col items-center justify-center px-5 py-10 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))]">
                 <TransicionPagina className="w-full max-w-sm">
-                    <Link
-                        href="/"
-                        className={`mx-auto mb-8 flex max-w-full text-primario-800 lg:hidden ${claseLogo}`}
-                    >
-                        <ApplicationLogo className="h-11 w-auto" />
-                    </Link>
+                    <div className="mb-8 flex justify-center lg:hidden">
+                        <Link
+                            href="/"
+                            className={`max-w-full text-primario-800 ${claseLogo}`}
+                        >
+                            <ApplicationLogo className="h-11 w-auto" />
+                        </Link>
+                    </div>
 
                     {children}
                 </TransicionPagina>

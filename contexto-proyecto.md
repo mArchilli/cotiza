@@ -77,6 +77,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 | `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `estado`, `aprobado_at`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
 | `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden`, `revisar_precio` |
 
+- **Datos opcionales:** `direccion_establecimiento` (hasta 255) y `plazo_obra` (texto libre, hasta 100). Se muestran en la ficha, el documento, el PDF y el Excel **solo si están cargados**; duplicar los copia.
 - **Encabezado:** `escuela`, `localidad` y `fecha`, las tres obligatorias (la fecha viene precargada con hoy) más el switch Obra / Fondo Compensador al crear. El listado busca por escuela o localidad y la copia se llama "Copia de <escuela>".
 - **"+ Nuevo presupuesto"** está en la barra superior para todos, incluido el superadmin.
 - **`numero`:** correlativo por usuario, se muestra como `P-0001`. Los borrados conservan el suyo.
@@ -158,6 +159,8 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 
 - Datos: `App\Presupuestos\DocumentoPresupuesto`. Pantalla: `Components/DocumentoPresupuesto.jsx`. La fase 13 (PDF y Excel) tiene que usar los mismos datos.
 - **Muestra los precios finales, con el ajuste ya repartido en cada ítem. No hay línea de "ajuste".**
+- **Arriba va quien lo emite** (`emisor`): la empresa del usuario o, si no tiene, su nombre. La empresa de un contratista la carga el superadmin; la propia, desde "Mi perfil".
+- La empresa y el color se leen al momento: cambiarlos también cambia cómo salen los presupuestos ya aprobados.
 - Con ajuste (o precio total del ítem), el precio unitario es importe final / cantidad a 2 decimales: cantidad × unitario puede diferir del importe en centavos. El importe es el que vale.
 - Incidencia por rubro: 2 decimales y suma 100 exacto (reparto por mayor resto).
 - Total en letras: `App\Support\NumeroEnLetras`.
@@ -182,6 +185,15 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 - DomPDF no entiende flexbox ni variables de CSS: solo tablas y CSS simple.
 - Para que el título de un rubro o su subtotal no queden solos en una hoja, van en una tabla anidada con su primer o último ítem. Esa tabla necesita una primera fila vacía que fije los anchos.
 - La plantilla y `DocumentoPresupuesto.jsx` son independientes: un cambio de contenido va en los dos (y en `ExcelPresupuesto`).
+
+### Color del PDF por usuario (excepción a la regla de colores)
+
+`users.color_pdf` (`#RRGGBB`, vacío = `marca` de la paleta) es **un dato del usuario, no del diseño**. Nunca se escribe en un componente: `App\Exportacion\ColorDocumento` arma `principal`, `letra` y `suave` dentro del documento, y la pantalla los recibe como **variables CSS** (`--pdf`, `--pdf-letra`, `--pdf-suave`); el PDF y el Excel los usan directo.
+
+- **Se aplica a:** la franja con la empresa, los títulos de columna, las filas de rubro (fondo suave), las líneas y el total.
+- **Letra:** blanco o `texto` de la paleta, el que más contraste. Si ninguno llega a 4,5:1 se rechaza (`App\Rules\ColorLegible`; la misma cuenta en `lib/contraste.js` para avisar antes).
+- Se elige en el alta y edición de contratistas y en el "Mi perfil" del superadmin (`Components/CampoColorPdf.jsx`). Los 8 sugeridos salen de la paleta en el build.
+- Al imprimir, `.documento` fuerza los fondos (`print-color-adjust: exact`).
 
 **Colores del PDF y el Excel:** `scripts/paleta-pdf.js` los lee de `tailwind.config.js` y escribe `resources/pdf/paleta.json`. Corre dentro de `npm run build`; el JSON **se commitea** (el servidor no necesita Node). Un color nuevo se agrega en el script.
 
@@ -434,6 +446,7 @@ Cotizá se instala en el celular o la PC y se abre como una app. **No funciona s
 ### Gestión de contratistas (`/admin/contratistas`, solo superadmin)
 
 - Listado con búsqueda (nombre, empresa, correo), filtro por estado y paginación; alta, edición, reenvío de invitación, desactivar y reactivar.
+- `empresa` es "Nombre de la empresa" y, con `color_pdf`, solo la cambia el superadmin.
 - Datos en `users`: `empresa`, `telefono`, `notas_internas` (**solo las ve el superadmin**; ocultas en la serialización) y `ultimo_acceso_at` (lo completa un listener del evento `Login`).
 - El rol creado desde el panel es siempre `contratista`. Las rutas solo resuelven contratistas: con el id del superadmin dan 404.
 - **No se borran contratistas: las bajas son por desactivación**, así se conservan sus presupuestos.
@@ -543,6 +556,6 @@ Subdominio en hosting compartido de Hostinger. **Los pasos, comando por comando,
 | 14 | PWA: app instalable | Hecha |
 | 15 | Deploy | Scripts listos: se da por hecha cuando la primera instalación funcione |
 | 16a | Arreglos de iPhone (notch, fecha, buscador) y menú a pantalla completa | Hecha, falta probarla en un iPhone |
-| 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Pendiente |
+| 16b | Plazo de obra, dirección, empresa del contratista y color del PDF | Hecha |
 | 16c | Honorarios del representante técnico | Pendiente |
 | 16d | Avisos sin conexión y cerrar sesión en otros dispositivos al cambiar la contraseña | Pendiente |

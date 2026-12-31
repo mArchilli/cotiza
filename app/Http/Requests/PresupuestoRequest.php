@@ -12,6 +12,8 @@ class PresupuestoRequest extends FormRequest
             'escuela' => ['required', 'string', 'max:255'],
             'localidad' => ['required', 'string', 'max:255'],
             'fecha' => ['required', 'date_format:Y-m-d'],
+            'direccion_establecimiento' => ['nullable', 'string', 'max:255'],
+            'plazo_obra' => ['nullable', 'string', 'max:100'],
         ];
 
         // El preciario se elige al crear; al editar no se cambia.
@@ -26,6 +28,8 @@ class PresupuestoRequest extends FormRequest
     {
         return [
             'preciario_id' => 'preciario',
+            'direccion_establecimiento' => 'dirección del establecimiento',
+            'plazo_obra' => 'plazo de obra',
         ];
     }
 }

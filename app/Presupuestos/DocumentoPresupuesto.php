@@ -3,13 +3,14 @@
 namespace App\Presupuestos;
 
 use App\Enums\ModoPrecio;
+use App\Exportacion\ColorDocumento;
 use App\Models\Presupuesto;
 use App\Models\PresupuestoItem;
 use App\Support\NumeroEnLetras;
 
 /**
  * El presupuesto tal como se entrega: precios finales, con el ajuste ya repartido
- * en cada ítem. Lo usan la vista en pantalla y, más adelante, el PDF y el Excel.
+ * en cada ítem. Lo usan la vista en pantalla, el PDF y el Excel.
  */
 class DocumentoPresupuesto
 {
@@ -37,9 +38,13 @@ class DocumentoPresupuesto
 
         return [
             'etiqueta' => $presupuesto->etiqueta(),
-            'autor' => ['nombre' => $presupuesto->usuario->name, 'empresa' => $presupuesto->usuario->empresa],
+            // Quien lo emite: la empresa y, si no tiene, la persona.
+            'emisor' => $presupuesto->usuario->empresa ?: $presupuesto->usuario->name,
+            'colores' => ColorDocumento::para($presupuesto->usuario->color_pdf),
             'escuela' => $presupuesto->escuela,
             'localidad' => $presupuesto->localidad,
+            'direccion' => $presupuesto->direccion_establecimiento,
+            'plazoObra' => $presupuesto->plazo_obra,
             'fecha' => $presupuesto->fecha->toDateString(),
             'preciario' => $presupuesto->preciario->nombre,
             'mesBase' => $presupuesto->version->mes_base->toDateString(),
