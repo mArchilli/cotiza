@@ -58,11 +58,47 @@ class EditorItems
     {
         $modo = ModoPrecio::from($datos['modo_precio']);
 
-        if ($modo === ModoPrecio::Preciario && $fila->precio_unitario_preciario === null) {
-            throw ValidationException::withMessages(['modo_precio' => 'Este ítem no tiene precio en el preciario.']);
+        $this->cambiar($presupuesto, function () use ($fila, $modo, $datos) {
+            // Bajo el bloqueo: un cambio de preciario pudo haber tocado la fila.
+            $fila->refresh();
+
+            if ($modo === ModoPrecio::Preciario && $fila->precio_unitario_preciario === null) {
+                throw ValidationException::withMessages(['modo_precio' => 'Este ítem no está en la lista de precios. Escribí tu precio.']);
+            }
+
+            if ($fila->revisar_precio && $this->tocaElPrecio($fila, $modo, $datos)) {
+                $fila->revisar_precio = false;
+            }
+
+            $fila->fill($datos)->save();
+        });
+    }
+
+    /** Cambiar solo la cantidad no cuenta como haber revisado el precio. */
+    private function tocaElPrecio(PresupuestoItem $fila, ModoPrecio $modo, array $datos): bool
+    {
+        if ($modo !== $fila->modo_precio) {
+            return true;
         }
 
-        $this->cambiar($presupuesto, fn () => $fila->fill($datos)->save());
+        foreach (['precio_unitario_manual', 'total_manual'] as $campo) {
+            if (! array_key_exists($campo, $datos)) {
+                continue;
+            }
+
+            [$antes, $ahora] = [$fila->{$campo}, $datos[$campo]];
+
+            if ($antes === null || $ahora === null ? $antes !== $ahora : bccomp($antes, $ahora, 4) !== 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function darPorRevisado(Presupuesto $presupuesto, PresupuestoItem $fila): void
+    {
+        $this->cambiar($presupuesto, fn () => $fila->forceFill(['revisar_precio' => false])->save());
     }
 
     public function quitar(Presupuesto $presupuesto, PresupuestoItem $fila): void
@@ -80,7 +116,9 @@ class EditorItems
         try {
             return DB::transaction(function () use ($presupuesto, $cambio) {
                 // Bloqueado: dos altas simultáneas no pueden duplicar un ítem.
-                Presupuesto::whereKey($presupuesto->id)->lockForUpdate()->firstOrFail();
+                // Se releen los datos: la versión del preciario puede haber cambiado.
+                $actual = Presupuesto::whereKey($presupuesto->id)->lockForUpdate()->firstOrFail();
+                $presupuesto->setRawAttributes($actual->getAttributes(), true);
 
                 $resultado = $cambio();
                 $this->controlarTamanio($presupuesto);

@@ -4,10 +4,10 @@ import defaultTheme from 'tailwindcss/defaultTheme';
  * Paleta de Cotizá: es el ÚNICO lugar del proyecto con valores de color.
  * Reemplaza por completo la de Tailwind (theme.colors, sin extend).
  *
- * Contraste AA, combinaciones de referencia:
- *  - texto-900 / texto-600 sobre fondo-50 y superficie-50
- *  - blanco sobre primario-600 o más oscuro
- *  - blanco sobre acento-600 o más oscuro (acento-500 NO llega para texto chico)
+ * Contraste, combinaciones de referencia (AAA, 7:1, donde se pudo):
+ *  - texto-500 a texto-900 sobre fondo-50 y superficie-50
+ *  - blanco sobre primario-700 o acento-600 o más oscuro
+ *  - blanco sobre primario-600 (AA); acento-500 NO llega para texto
  */
 const colores = {
     transparent: 'transparent',
@@ -37,9 +37,9 @@ const colores = {
         300: '#ECAB8F',
         400: '#E08664',
         500: '#D0673F',
-        600: '#B35130',
-        700: '#94402A',
-        800: '#783627',
+        600: '#8F3D28',
+        700: '#7A3524',
+        800: '#682E20',
         900: '#622F23',
         950: '#35160F',
     },
@@ -78,9 +78,9 @@ const colores = {
         200: '#D0D4D3',
         300: '#ABB2B2',
         400: '#7F898A',
-        500: '#626D6F',
-        600: '#4D585B',
-        700: '#3D484B',
+        500: '#485356',
+        600: '#3F494C',
+        700: '#354043',
         800: '#2D383C',
         900: '#1E2A2E',
         950: '#11191C',
@@ -118,12 +118,29 @@ const colores = {
         300: '#E9A2A5',
         400: '#DB6F75',
         500: '#C8474F',
-        600: '#AD2F3B',
+        600: '#9C2A35',
         700: '#902531',
         800: '#78222D',
         900: '#66212B',
         950: '#380D12',
     },
+};
+
+/*
+ * Letra: base de 18 px y nada por debajo de 16 px (ver "Accesibilidad" en
+ * contexto-proyecto.md). En rem, para que "Letra más grande" escale todo.
+ */
+const letra = {
+    xs: ['1rem', { lineHeight: '1.5rem' }],
+    sm: ['1.0625rem', { lineHeight: '1.625rem' }],
+    base: ['1.125rem', { lineHeight: '1.75rem' }],
+    lg: ['1.25rem', { lineHeight: '1.875rem' }],
+    xl: ['1.375rem', { lineHeight: '2rem' }],
+    '2xl': ['1.625rem', { lineHeight: '2.125rem' }],
+    '3xl': ['2rem', { lineHeight: '2.5rem' }],
+    '4xl': ['2.375rem', { lineHeight: '2.875rem' }],
+    '5xl': ['3rem', { lineHeight: '1.15' }],
+    '6xl': ['3.75rem', { lineHeight: '1.1' }],
 };
 
 /** @type {import('tailwindcss').Config} */
@@ -135,6 +152,7 @@ export default {
 
     theme: {
         colors: colores,
+        fontSize: letra,
         fontFamily: {
             sans: ['Manrope', ...defaultTheme.fontFamily.sans],
             titulo: ['"Bricolage Grotesque"', ...defaultTheme.fontFamily.sans],

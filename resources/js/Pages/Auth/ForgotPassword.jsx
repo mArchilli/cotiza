@@ -56,7 +56,7 @@ export default function ForgotPassword({ status }) {
                 <div className="mt-4 text-center">
                     <Link
                         href={route('login')}
-                        className="rounded text-sm font-semibold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                        className="enlace"
                     >
                         Volver a ingresar
                     </Link>

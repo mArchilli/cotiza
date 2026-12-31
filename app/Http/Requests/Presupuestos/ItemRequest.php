@@ -60,19 +60,19 @@ class ItemRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'precio_unitario_manual.required_if' => 'Cargá el precio unitario.',
-            'total_manual.required_if' => 'Cargá el precio final.',
+            'precio_unitario_manual.required_if' => 'Falta tu precio por unidad. Escribilo y probá de nuevo.',
+            'total_manual.required_if' => 'Falta el precio total del ítem. Escribilo y probá de nuevo.',
         ];
     }
 
     public function attributes(): array
     {
         return [
-            'designacion' => 'designación',
-            'precio_unitario_manual' => 'precio unitario',
-            'total_manual' => 'precio final',
+            'designacion' => 'nombre',
+            'precio_unitario_manual' => 'precio por unidad',
+            'total_manual' => 'precio total',
             'rubro_id' => 'rubro',
-            'modo_precio' => 'modo de precio',
+            'modo_precio' => 'forma de poner el precio',
         ];
     }
 }

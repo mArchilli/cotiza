@@ -6,8 +6,8 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Select from '@/Components/Select';
 import TextInput from '@/Components/TextInput';
-import axios from 'axios';
 import { useState } from 'react';
+import { MODOS } from '../modos';
 import { mensajeDe } from './useGuardado';
 
 const vacio = {
@@ -20,6 +20,11 @@ const vacio = {
     total_manual: '',
 };
 
+const TITULOS = ['¿Qué ítem es?', '¿Cuánto es?', '¿Cuánto cuesta?'];
+
+// En qué paso está cada campo, para volver ahí si el servidor lo rechaza.
+const PASO_DE = { designacion: 0, unidad: 0, cantidad: 1, rubro_id: 1 };
+
 export default function ModalItemLibre({
     show,
     onClose,
@@ -28,32 +33,48 @@ export default function ModalItemLibre({
     unidades,
 }) {
     const [datos, setDatos] = useState(vacio);
+    const [paso, setPaso] = useState(0);
     const [errores, setErrores] = useState({});
     const [enviando, setEnviando] = useState(false);
     const directo = datos.modo_precio === 'total_manual';
     const precio = directo ? 'total_manual' : 'precio_unitario_manual';
+    const ultimo = paso === TITULOS.length - 1;
 
     const poner = (campo) => (e) =>
         setDatos({ ...datos, [campo]: e.target.value });
 
     const enviar = async (e) => {
         e.preventDefault();
-        setEnviando(true);
         setErrores({});
+
+        // Enter o "Siguiente": se controla lo del paso antes de avanzar.
+        if (paso === 0 && !datos.designacion.trim()) {
+            return setErrores({ designacion: 'Falta el nombre. Escribí qué es el ítem.' });
+        }
+        if (!ultimo) return setPaso(paso + 1);
+        if (!datos[precio].trim()) {
+            return setErrores({ [precio]: 'Falta el precio. Escribilo y tocá “Agregar”.' });
+        }
+
+        setEnviando(true);
 
         try {
             await onAgregar(datos);
             setDatos(vacio);
+            setPaso(0);
             onClose();
         } catch (error) {
             const { status, data } = error.response ?? {};
-            setErrores(
-                status === 422
-                    ? Object.fromEntries(
-                          Object.entries(data.errors).map(([k, v]) => [k, v[0]]),
-                      )
-                    : { general: mensajeDe(error) },
-            );
+
+            if (status === 422) {
+                const nuevos = Object.fromEntries(
+                    Object.entries(data.errors).map(([k, v]) => [k, v[0]]),
+                );
+                setErrores(nuevos);
+                setPaso(PASO_DE[Object.keys(nuevos)[0]] ?? 2);
+            } else {
+                setErrores({ general: mensajeDe(error) });
+            }
         } finally {
             setEnviando(false);
         }
@@ -73,68 +94,92 @@ export default function ModalItemLibre({
     );
 
     return (
-        <Modal show={show} onClose={onClose} maxWidth="lg">
-            <form
-                onSubmit={enviar}
-                className="max-h-[85vh] space-y-4 overflow-y-auto p-6"
-            >
-                <h2 className="text-lg font-semibold">Agregar ítem libre</h2>
-
-                {campo('designacion', 'Designación', (props) => (
-                    <AreaTexto {...props} rows={2} required />
-                ))}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    {campo('unidad', 'Unidad (elegí o escribí otra)', (props) => (
-                        <TextInput {...props} list="unidades" maxLength={20} />
-                    ))}
-                    <datalist id="unidades">
-                        {unidades.map((u) => (
-                            <option key={u} value={u} />
-                        ))}
-                    </datalist>
-                    {campo('rubro_id', 'Rubro', (props) => (
-                        <Select {...props}>
-                            <option value="">Otros</option>
-                            {rubros.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                    {r.numero} · {r.nombre}
-                                </option>
-                            ))}
-                        </Select>
-                    ))}
-                    {campo(
-                        'cantidad',
-                        directo ? 'Cantidad (opcional)' : 'Cantidad',
-                        (props) => (
-                            <TextInput {...props} inputMode="decimal" />
-                        ),
-                    )}
-                    {campo('modo_precio', 'Modo de precio', (props) => (
-                        <Select {...props}>
-                            <option value="unitario_manual">
-                                Precio unitario propio
-                            </option>
-                            <option value="total_manual">
-                                Precio final directo
-                            </option>
-                        </Select>
-                    ))}
+        <Modal show={show} onClose={onClose} maxWidth="lg" hoja>
+            <form onSubmit={enviar} noValidate className="space-y-4 p-4 sm:p-6">
+                <div>
+                    <p className="font-bold text-texto-600">
+                        Paso {paso + 1} de {TITULOS.length}
+                    </p>
+                    <h2 className="text-xl font-bold" aria-live="polite">
+                        {TITULOS[paso]}
+                    </h2>
                 </div>
 
-                {campo(
-                    precio,
-                    directo ? 'Precio final' : 'Precio unitario',
-                    (props) => (
-                        <TextInput {...props} inputMode="decimal" required />
-                    ),
+                {paso === 0 && (
+                    <>
+                        {campo('designacion', 'Nombre del ítem', (props) => (
+                            <AreaTexto {...props} rows={3} autoFocus />
+                        ))}
+                        {campo('unidad', 'Unidad (por ejemplo m2, u o gl)', (props) => (
+                            <TextInput {...props} list="unidades" maxLength={20} />
+                        ))}
+                        <datalist id="unidades">
+                            {unidades.map((u) => (
+                                <option key={u} value={u} />
+                            ))}
+                        </datalist>
+                    </>
                 )}
 
-                <InputError message={errores.general} />
+                {paso === 1 && (
+                    <>
+                        {campo('cantidad', 'Cantidad', (props) => (
+                            <TextInput {...props} inputMode="decimal" autoFocus />
+                        ))}
+                        {campo('rubro_id', 'Rubro (si no sabés, dejá “Otros”)', (props) => (
+                            <Select {...props}>
+                                <option value="">Otros</option>
+                                {rubros.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                        {r.numero} · {r.nombre}
+                                    </option>
+                                ))}
+                            </Select>
+                        ))}
+                    </>
+                )}
 
-                <div className="flex flex-wrap justify-end gap-3">
+                {ultimo && (
+                    <>
+                        <fieldset className="space-y-3">
+                            <legend className="sr-only">Cómo ponerle precio</legend>
+                            {['unitario_manual', 'total_manual'].map((clave) => (
+                                <label
+                                    key={clave}
+                                    className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 p-4 ${datos.modo_precio === clave ? 'border-primario-700 bg-primario-50' : 'border-superficie-400'}`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="modo_precio"
+                                        value={clave}
+                                        checked={datos.modo_precio === clave}
+                                        onChange={poner('modo_precio')}
+                                        className="h-6 w-6 shrink-0 accent-primario-700"
+                                    />
+                                    <span className="text-lg font-bold">
+                                        {MODOS[clave]}
+                                    </span>
+                                </label>
+                            ))}
+                        </fieldset>
+                        {campo(precio, `${MODOS[datos.modo_precio]}, en pesos`, (props) => (
+                            <TextInput {...props} inputMode="decimal" />
+                        ))}
+                    </>
+                )}
+
+                <InputError message={errores.general ?? errores.modo_precio} />
+
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
                     <SecondaryButton onClick={onClose}>Cancelar</SecondaryButton>
-                    <PrimaryButton disabled={enviando}>Agregar</PrimaryButton>
+                    {paso > 0 && (
+                        <SecondaryButton onClick={() => setPaso(paso - 1)}>
+                            Volver un paso
+                        </SecondaryButton>
+                    )}
+                    <PrimaryButton disabled={enviando}>
+                        {ultimo ? 'Agregar' : 'Siguiente'}
+                    </PrimaryButton>
                 </div>
             </form>
         </Modal>

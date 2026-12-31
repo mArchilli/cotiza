@@ -3,7 +3,7 @@ export default function InputError({ message, className = '', ...props }) {
         <p
             {...props}
             role="alert"
-            className={`text-sm font-medium text-peligro-700 ${className}`}
+            className={`text-base font-bold text-peligro-700 ${className}`}
         >
             {message}
         </p>

@@ -11,7 +11,7 @@ use Tests\TestCase;
 uses(TestCase::class, DatabaseMigrations::class);
 
 test('la migración del encabezado conserva las filas, completa la fecha y quita columnas', function () {
-    $migracion = require database_path('migrations/2027_01_04_000000_cambiar_encabezado_de_presupuestos.php');
+    $migracion = require database_path('migrations/2026_12_31_003100_cambiar_encabezado_de_presupuestos.php');
     $item = PresupuestoItem::factory()->create();
 
     // Vuelve al esquema anterior y deja una fila como las de antes.

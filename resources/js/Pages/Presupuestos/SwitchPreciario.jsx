@@ -8,7 +8,7 @@ export default function SwitchPreciario({ preciarios, valor, onElegir }) {
             <legend className="text-sm font-semibold text-texto-800">
                 Preciario
             </legend>
-            <div className="mt-1 grid gap-1 rounded-xl border border-superficie-300 bg-superficie-200 p-1 sm:grid-cols-2">
+            <div className="mt-1 grid grid-cols-1 gap-1 rounded-xl border border-superficie-300 bg-superficie-200 p-1 sm:grid-cols-2">
                 {preciarios.map((p) => {
                     const elegido = valor === p.id;
                     const disponible = !!p.mesBase;

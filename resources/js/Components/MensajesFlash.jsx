@@ -33,29 +33,28 @@ export default function MensajesFlash() {
     return (
         <div
             aria-live="polite"
-            className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex justify-center sm:justify-end"
+            className="pointer-events-none fixed inset-x-4 top-4 z-40 flex justify-center sm:justify-end"
         >
             <AnimatePresence>
                 {mensaje && (
                     <motion.div
-                        initial={{ opacity: 0, y: 16 }}
+                        initial={{ opacity: 0, y: -16 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 16 }}
+                        exit={{ opacity: 0, y: -16 }}
                         transition={{ duration: 0.2 }}
                         className="pointer-events-auto w-full max-w-sm"
                     >
                         <Aviso
                             tipo={mensaje.tipo}
-                            className="flex items-start justify-between gap-3 shadow-lg"
+                            className="flex flex-wrap items-center justify-between gap-3 shadow-lg"
                         >
                             <span>{mensaje.texto}</span>
                             <button
                                 type="button"
                                 onClick={() => setMensaje(null)}
-                                aria-label="Cerrar mensaje"
-                                className="-my-1 -me-2 shrink-0 rounded px-2 py-1 text-lg leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                                className="enlace ms-auto"
                             >
-                                ×
+                                Cerrar
                             </button>
                         </Aviso>
                     </motion.div>

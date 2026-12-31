@@ -75,12 +75,12 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
 | Tabla | Modelo | Qué guarda |
 | --- | --- | --- |
 | `presupuestos` | `Presupuesto` | `user_id` (dueño), `numero`, encabezado (`escuela`, `localidad`, `fecha`), `preciario_id`, `preciario_version_id`, `ajuste_tipo`, `ajuste_valor`, `subtotal`, `total`, `duplicado_de_id`, `deleted_at` |
-| `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden` |
+| `presupuesto_items` | `PresupuestoItem` | `item_id` (null = ítem libre), `rubro_id` (null = "Otros"), `codigo`, `designacion`, `unidad`, `cantidad`, `modo_precio`, `precio_unitario_preciario`, `precio_unitario_manual`, `total_manual`, `importe_base`, `importe_final`, `orden`, `revisar_precio` |
 
 - **Encabezado:** `escuela`, `localidad` y `fecha`, las tres obligatorias (la fecha viene precargada con hoy) más el switch Obra / Fondo Compensador al crear. El listado busca por escuela o localidad y la copia se llama "Copia de <escuela>".
 - **"+ Nuevo presupuesto"** está en la barra superior para todos, incluido el superadmin.
 - **`numero`:** correlativo por usuario, se muestra como `P-0001`. Los borrados conservan el suyo.
-- **Versión:** al crear queda la vigente de ese momento y no cambia al editar ni al duplicar (el switch de preciario con recálculo es la fase 10).
+- **Versión:** al crear queda la vigente de ese momento. Editar o duplicar no la cambian; solo el switch de la ficha o "Actualizar precios".
 - **Copias del catálogo:** cada ítem copia código, designación, unidad y precio al agregarse. Si el catálogo o el preciario cambian, el presupuesto no cambia.
 - **Borrado lógico** (`softDeletes`).
 - Los totales están **cacheados**: después de tocar ítems o ajuste hay que llamar a `CalculadoraPresupuesto::recalcular()`.
@@ -104,12 +104,36 @@ Ejemplo: tres ítems de $ 33,33 (subtotal $ 99,99) con +20 %. Total objetivo $ 1
 
 ### Editor de ítems
 
-- En la ficha, agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final) y barra de totales fija abajo. El ajuste se muestra pero se edita recién en la fase 11.
+- En la ficha: guía de pasos (1 Datos, 2 Ítems, 3 Revisar y terminar), tarjeta de datos con los botones "Obra" / "Fondo Compensador", buscador e ítems agrupados por rubro con subtotal (orden por `clave_orden`; los libres al final de su rubro, "Otros" al final). En celular y tablet cada ítem es una tarjeta; desde 1280 px, tabla. El ajuste se muestra pero se edita recién en la fase 12.
+- **Nombres de los modos en pantalla** (`Pages/Presupuestos/modos.js`): `preciario` = "Precio de la lista", `unitario_manual` = "Mi precio por unidad", `total_manual` = "Precio total del ítem". El precio se cambia en la hoja "Cambiar precio" (`Editor/HojaPrecio.jsx`), que guarda al tocar "Listo".
 - Endpoints JSON del dueño (`PresupuestoItemController` → `EditorItems`): `POST items`, `POST items/libre`, `PATCH items/{item}`, `DELETE items/{item}`. Cada cambio bloquea el presupuesto, recalcula y devuelve **todos los rubros y totales** (`FichaPresupuesto`).
-- **Guardado automático** (`Editor/useGuardado.js`): al salir del campo o tras **600 ms** sin escribir, de a un pedido por vez, con aviso "Guardando…" / "Guardado".
-- Un ítem **sin precio o con precio 0** en el preciario entra en "Precio unitario propio" con un aviso.
-- **Ítems libres:** sin código (se muestran como "Libre"), con precio unitario propio o precio final directo, obligatorio al crearlos. La designación, la unidad y el rubro no se editan después: se quita y se vuelve a cargar.
+- **Guardado automático** (`Editor/useGuardado.js`): la cantidad se guarda al salir del campo o tras **600 ms** sin escribir, de a un pedido por vez, con aviso "Guardando…" / "Guardado" / "No se pudo guardar, probá de nuevo".
+- Un ítem **sin precio o con precio 0** en el preciario entra en "Mi precio por unidad" con un aviso.
+- **Ítems libres:** el botón es "Agregar ítem que no está en la lista" (formulario en 3 pasos). Sin código (se muestran como "Agregado a mano"), con mi precio por unidad o precio total del ítem, obligatorio al crearlos. La designación, la unidad y el rubro no se editan después: se quita y se vuelve a cargar.
 - **Números:** se escriben `1.234,56` o `1234.56` (`parseNumeroAR` en JS, `App\Support\NumeroAR` en PHP, mismas reglas). Ojo: `1.500` es **mil quinientos**. Cantidad y precio unitario hasta 4 decimales, precio final hasta 2, nunca negativos.
+
+### Cambio de preciario y actualización de precios (`App\Presupuestos\CambiadorPreciario`)
+
+- **Cambiar de preciario** (switch Obra / Fondo Compensador de la ficha) pasa a la versión vigente del otro. **Actualizar precios** pasa a la vigente del mismo, cuando no es la que usa (la ficha lo avisa arriba). En "Editar datos" el preciario es solo lectura.
+- Las dos cosas muestran una **vista previa** (no escribe nada) y aplican en una transacción que recalcula. Si la vigente cambió entre la vista previa y la confirmación, no se aplica.
+
+| Ítem | Qué pasa |
+| --- | --- |
+| Precio de la lista, con precio > 0 en el destino | Toma el precio nuevo |
+| Precio de la lista, sin precio o con precio 0 | Pasa a "Mi precio por unidad" con el precio que tenía, con `revisar_precio` |
+| Precio propio o precio final directo | Mismos importes; solo cambia la referencia `precio_unitario_preciario` (null si no está) |
+| Libre | Sin cambios |
+
+- El **ajuste global** se conserva (mismo porcentaje o mismo monto). Si con los precios nuevos deja el total en negativo, se informa el error y no se aplica.
+- Sin versión vigente en el destino hay un error. Un preciario desactivado no se puede elegir, pero quien ya lo usa puede actualizarlo.
+- **`revisar_precio`:** la fila muestra un aviso y arriba de la lista hay un contador que lleva al primero. Se apaga al editar el precio, cambiar el modo, volver a "Precio de la lista" o con **"Está bien así"** (`POST items/{item}/revisado`, no toca nada más). Cambiar la cantidad no alcanza. Volver al preciario anterior **no** devuelve el ítem solo a modo preciario.
+- Rutas, solo para el dueño: `GET presupuestos/{presupuesto}/preciario/vista-previa` (JSON) y `POST presupuestos/{presupuesto}/preciario`.
+
+### Terminar presupuesto
+
+- La barra fija de abajo muestra el total y el botón **"Terminar presupuesto"** (la única acción principal de la ficha).
+- Antes espera a que termine el guardado. Si hay ítems sin cantidad (salvo "Precio total del ítem"), con importe 0 o para revisar, o el presupuesto está vacío, muestra "Antes de terminar…" con "Ir al ítem", "Terminar igual" y "Volver". Si no hay problemas, va directo.
+- Lleva a `/presupuestos/{id}/vista-previa` (solo el dueño), **provisoria** hasta la fase 12.
 
 ### Privacidad
 
@@ -230,7 +254,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Nombres semánticos, escala 50 a 950: `primario`, `acento`, `fondo`, `superficie`, `texto`, `exito`, `alerta`, `peligro` (más `white`, `black`, `transparent`, `current`).
 - En componentes, páginas y vistas **no puede haber** colores en hex, rgb o hsl, ni estilos inline de color.
 - Cambiar la paleta tiene que ser editar solo ese archivo.
-- Contraste AA: texto blanco sobre `acento-600` o más oscuro. `acento-500` queda para anillos de foco, detalles y texto grande.
+- Contraste: texto blanco sobre `acento-600` o más oscuro. `acento-500` queda para anillos de foco y detalles. Para texto secundario, `texto-500` o más oscuro.
 
 ### Tipografías
 
@@ -249,6 +273,28 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 ### Importes y cantidades
 
 - Siempre con `resources/js/lib/formato.js`: `formatPesos(valor)`, `formatNumero(valor, decimales)`, `formatCantidad(valor)`, `formatDia(fecha)` y `parseNumeroAR(texto)`.
+
+## Accesibilidad para personas mayores
+
+La mayoría de quienes usan Cotizá son personas mayores, muchas desde el celular. Vale para **todas las pantallas, actuales y futuras**.
+
+- Letra base de **18 px** y **nunca menos de 16 px**; interlineado amplio.
+- Botones y zonas tocables de **48 × 48 px** como mínimo, **con texto** (un ícono solo no alcanza). En celular, las acciones principales ocupan todo el ancho.
+- Alto contraste: texto importante en AAA (7:1) cuando se pueda y nunca menos de AA. Nada de texto gris claro para información que importa.
+- Pocos pasos y bien guiados, **una acción principal por pantalla**, lenguaje simple y directo, sin palabras técnicas.
+- Confirmaciones con botones que dicen qué hacen ("Sí, quitar el ítem" / "No, volver").
+- Nada que dependa de gestos escondidos (deslizar, mantener apretado) ni de pasar el mouse.
+- Los errores explican qué pasó y qué hacer.
+- Animaciones suaves y cortas, nada que se mueva solo; respetar `reducedMotion`.
+- Sin scroll horizontal a 360 px, con letra grande y con zoom al 200 %.
+
+### Cómo está resuelto
+
+- **Escala de letra** (`fontSize` en `tailwind.config.js`, en rem): `xs` 16, `sm` 17, `base` 18, `lg` 20, `xl` 22, `2xl` 26, `3xl` 32, `4xl` 38, `5xl` 48, `6xl` 60.
+- **"Letra más grande"** (menú del usuario y menú móvil): pone la raíz al 120 %, se guarda en `localStorage` (`cotiza-letra`) y se aplica antes de pintar (`resources/views/partials/letra.blade.php`).
+- `resources/css/app.css` fija el mínimo de 48 px en botones y campos, y evita desbordes en pantallas angostas.
+- Enlaces sueltos: clase `.enlace`. Botones: `PrimaryButton`, `SecondaryButton`, `DangerButton` (ancho completo en celular). Confirmaciones: `ModalConfirmacion`. Hoja desde abajo: `Modal` con `hoja`.
+- Los mensajes flash salen arriba: abajo está la barra del total.
 
 ## Cuentas
 
@@ -283,6 +329,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 ## Forma de trabajo
 
 - Por fases chicas.
+- **Migraciones:** se crean siempre con `php artisan make:migration`, con la fecha real; **nunca con fecha inventada**. Una fecha futura haría que las siguientes corran antes en una instalación desde cero.
 - **La IA no commitea**: deja el cambio listo y propone el título del commit.
 - Cada fase lleva sus tests Pest.
 - Antes de cerrar: `php artisan test`, `vendor/bin/pint` y `npm run build`.
@@ -302,7 +349,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
-- Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
+- Presupuestos: `app/Presupuestos/`, `PresupuestoController`, `PresupuestoItemController`, `PresupuestoPreciarioController`, `PresupuestoPolicy` y `resources/js/Pages/Presupuestos/` (el editor en `Editor/`)
 - Contratistas: `ContratistaController`, `app/Support/Invitaciones.php`, `app/Notifications/`, `app/Listeners/` y `resources/js/Pages/Admin/Contratistas/`
 - Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
@@ -324,8 +371,8 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 | 7 | Contratistas | Hecha |
 | 8 | Presupuestos | Hecha |
 | 9 | Editor de ítems | Hecha |
-| 10 | Switch de preciario | Pendiente |
-| 11 | Ajuste global | Pendiente |
-| 12 | Imprimir y PDF | Pendiente |
-| 13 | Excel | Pendiente |
+| 10 | Switch de preciario | Hecha |
+| 11 | Celular y personas mayores, con Terminar presupuesto | Hecha |
+| 12 | Vista previa, ajuste del total y aprobación | Pendiente |
+| 13 | PDF, compartir y Excel | Pendiente |
 | 14 | Deploy | Pendiente |

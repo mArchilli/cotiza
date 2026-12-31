@@ -192,7 +192,7 @@ export default function Index({ contratistas, filtros }) {
                                                         'admin.contratistas.edit',
                                                         c.id,
                                                     )}
-                                                    className="rounded font-bold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                                                    className="enlace"
                                                 >
                                                     {c.nombre}
                                                 </Link>

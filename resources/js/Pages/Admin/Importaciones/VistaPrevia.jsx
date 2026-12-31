@@ -310,7 +310,7 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
                                 preciarios: lo que actualices acá cambia para
                                 todos.
                             </p>
-                            <label className="mt-2 flex w-fit cursor-pointer items-center gap-2 font-semibold">
+                            <label className="mt-2 flex min-h-12 w-fit cursor-pointer items-center gap-2 font-semibold">
                                 <Checkbox
                                     checked={textosMarcados === totalTextos}
                                     onChange={(e) =>
@@ -457,7 +457,7 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
                         disabled={enviando}
                         onClick={confirmar}
                     >
-                        {enviando ? 'Cargando…' : 'Cargar'}
+                        {enviando ? 'Cargando…' : 'Sí, cargar los precios'}
                     </PrimaryButton>
                 }
             >
@@ -472,7 +472,7 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
                         {confirmacion.textos} textos del catálogo se actualizan
                     </li>
                 </ul>
-                <label className="flex w-fit cursor-pointer items-center gap-2 font-semibold">
+                <label className="flex min-h-12 w-fit cursor-pointer items-center gap-2 font-semibold">
                     <Checkbox
                         checked={vigente}
                         onChange={(e) => setVigente(e.target.checked)}
@@ -491,7 +491,7 @@ export default function VistaPrevia({ importacion, decisiones, vista }) {
                         disabled={enviando}
                         onClick={descartar}
                     >
-                        Descartar
+                        Sí, descartar la carga
                     </DangerButton>
                 }
             >

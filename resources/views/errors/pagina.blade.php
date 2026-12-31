@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
     <head>
+        @include('partials.letra')
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{{ $titulo }} - {{ config('app.name') }}</title>
@@ -14,7 +15,7 @@
                 <p class="font-titulo text-6xl font-bold tabular-nums text-acento-600">{{ $codigo }}</p>
                 <h1 class="mt-3 text-2xl font-bold">{{ $titulo }}</h1>
                 <p class="mt-2 text-texto-600">{{ $mensaje }}</p>
-                <a href="{{ url('/') }}" class="mt-6 inline-flex rounded-lg bg-acento-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-acento-700">
+                <a href="{{ url('/') }}" class="mt-6 inline-flex min-h-12 items-center justify-center rounded-lg bg-acento-600 px-5 py-2.5 text-base font-semibold text-white hover:bg-acento-700">
                     Volver al inicio
                 </a>
             </div>

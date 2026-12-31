@@ -17,7 +17,7 @@ const ESTADOS = {
 };
 
 const claseLink =
-    'rounded text-sm font-semibold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500';
+    'enlace';
 
 export default function Index({ preciarios, pendientes }) {
     // { tipo: 'vigente' | 'eliminar' | 'descartar', id, detalle }
@@ -54,19 +54,19 @@ export default function Index({ preciarios, pendientes }) {
             titulo: '¿Marcar como vigente?',
             texto: 'La versión vigente actual de ese preciario pasa a archivada.',
             Boton: PrimaryButton,
-            boton: 'Marcar vigente',
+            boton: 'Sí, marcar vigente',
         },
         eliminar: {
             titulo: '¿Eliminar el borrador?',
             texto: 'Se borran sus precios. Los ítems y textos que esa carga agregó al catálogo se mantienen.',
             Boton: DangerButton,
-            boton: 'Eliminar',
+            boton: 'Sí, eliminar el borrador',
         },
         descartar: {
             titulo: '¿Descartar la carga?',
             texto: 'Se borra el archivo subido y las decisiones que hayas tomado.',
             Boton: DangerButton,
-            boton: 'Descartar',
+            boton: 'Sí, descartar la carga',
         },
     };
     const modal = modales[accion?.tipo ?? 'vigente'];
@@ -109,7 +109,7 @@ export default function Index({ preciarios, pendientes }) {
                                             {formatFecha(pendiente.creadaAt)}
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex flex-wrap items-center gap-4">
                                         <Link
                                             className={claseLink}
                                             href={route(

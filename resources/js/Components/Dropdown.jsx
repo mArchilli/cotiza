@@ -36,7 +36,7 @@ const Content = ({ align = 'right', className = '', children }) => {
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96, y: -4 }}
                     transition={{ duration: 0.15 }}
-                    className={`absolute z-50 mt-2 w-48 rounded-lg border border-superficie-300 bg-superficie-50 py-1 shadow-lg focus:outline-none ${alineacion} ${className}`}
+                    className={`absolute z-50 mt-2 w-64 rounded-lg border border-superficie-300 bg-superficie-50 py-1 shadow-lg focus:outline-none ${alineacion} ${className}`}
                 >
                     {children}
                 </MenuItems>
@@ -45,11 +45,24 @@ const Content = ({ align = 'right', className = '', children }) => {
     );
 };
 
+/** Opción del menú que no navega. */
+const Boton = ({ className = '', children, ...props }) => (
+    <MenuItem>
+        <button
+            type="button"
+            {...props}
+            className={`flex min-h-12 w-full items-center px-4 py-2 text-start text-base font-semibold text-texto-800 data-[focus]:bg-primario-50 data-[focus]:text-primario-800 ${className}`}
+        >
+            {children}
+        </button>
+    </MenuItem>
+);
+
 const DropdownLink = ({ className = '', children, ...props }) => (
     <MenuItem>
         <Link
             {...props}
-            className={`block w-full px-4 py-2 text-start text-sm font-medium text-texto-800 data-[focus]:bg-primario-50 data-[focus]:text-primario-800 data-[focus]:ring-2 data-[focus]:ring-inset data-[focus]:ring-acento-500 ${className}`}
+            className={`flex min-h-12 w-full items-center px-4 py-2 text-start text-base font-semibold text-texto-800 data-[focus]:bg-primario-50 data-[focus]:text-primario-800 data-[focus]:ring-2 data-[focus]:ring-inset data-[focus]:ring-acento-500 ${className}`}
         >
             {children}
         </Link>
@@ -59,5 +72,6 @@ const DropdownLink = ({ className = '', children, ...props }) => (
 Dropdown.Trigger = Trigger;
 Dropdown.Content = Content;
 Dropdown.Link = DropdownLink;
+Dropdown.Boton = Boton;
 
 export default Dropdown;

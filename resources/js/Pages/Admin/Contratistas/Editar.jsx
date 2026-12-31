@@ -16,19 +16,19 @@ const acciones = {
     invitar: {
         titulo: '¿Reenviar la invitación?',
         texto: 'Se genera un enlace nuevo y el anterior deja de servir.',
-        boton: 'Reenviar',
+        boton: 'Sí, reenviar la invitación',
         Boton: PrimaryButton,
     },
     desactivar: {
         titulo: '¿Desactivar la cuenta?',
         texto: 'Se cierra su sesión y no puede entrar hasta que la reactives. Sus datos se conservan.',
-        boton: 'Desactivar',
+        boton: 'Sí, desactivar la cuenta',
         Boton: DangerButton,
     },
     reactivar: {
         titulo: '¿Reactivar la cuenta?',
         texto: 'Va a poder volver a ingresar con su contraseña. Si nunca la eligió, reenviale la invitación.',
-        boton: 'Reactivar',
+        boton: 'Sí, reactivar la cuenta',
         Boton: PrimaryButton,
     },
 };
@@ -81,7 +81,7 @@ export default function Editar({ contratista, invitacion }) {
                 <>
                     <Link
                         href={route('admin.contratistas')}
-                        className="rounded text-sm font-semibold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                        className="enlace"
                     >
                         ← Contratistas
                     </Link>

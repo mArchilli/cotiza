@@ -109,7 +109,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                     )}
 
                     {/* Celular: tarjetas */}
-                    <ul className="space-y-3 lg:hidden">
+                    <ul className="space-y-3 xl:hidden">
                         {filas.map((p) => (
                             <motion.li
                                 key={p.id}
@@ -150,7 +150,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
 
                     {/* Escritorio: tabla */}
                     {filas.length > 0 && (
-                        <div className="hidden overflow-x-auto rounded-xl border border-superficie-300 bg-superficie-50 lg:block">
+                        <div className="hidden overflow-x-auto rounded-xl border border-superficie-300 bg-superficie-50 xl:block">
                             <table className="w-full text-left text-sm">
                                 <thead className="border-b border-superficie-300 text-texto-600">
                                     <tr>
@@ -191,7 +191,7 @@ export default function Index({ presupuestos, preciarios, filtros }) {
                                                         'presupuestos.show',
                                                         p.id,
                                                     )}
-                                                    className="rounded font-bold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                                                    className="enlace"
                                                 >
                                                     {p.escuela}
                                                 </Link>

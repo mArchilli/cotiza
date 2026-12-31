@@ -147,15 +147,19 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
 
     return (
         <div className="relative">
-            <label htmlFor="buscador" className="sr-only">
-                Buscá por código o descripción
+            <label htmlFor="buscador" className="block text-lg font-bold">
+                Buscá el ítem por código o por nombre
             </label>
+            <p id="ayuda-buscador" className="mb-2 text-texto-600">
+                Escribí al menos 2 letras
+            </p>
             <TextInput
                 id="buscador"
                 type="search"
                 role="combobox"
                 aria-expanded={visible}
                 aria-controls="resultados"
+                aria-describedby="ayuda-buscador"
                 aria-autocomplete="list"
                 aria-activedescendant={
                     visible && resultados?.length
@@ -163,7 +167,6 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                         : undefined
                 }
                 autoComplete="off"
-                placeholder="Buscá por código o descripción"
                 value={q}
                 onChange={(e) => {
                     setQ(e.target.value);
@@ -172,8 +175,20 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                 onFocus={() => setAbierto(true)}
                 onBlur={() => setAbierto(false)}
                 onKeyDown={tecla}
-                className="block w-full py-4 !text-base sm:!text-lg"
+                className="block h-14 w-full !text-xl [&::-webkit-search-cancel-button]:hidden"
             />
+            {q !== '' && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setQ('');
+                        document.getElementById('buscador').focus();
+                    }}
+                    className="enlace"
+                >
+                    Borrar lo escrito
+                </button>
+            )}
 
             <AnimatePresence>
                 {visible && (
@@ -184,12 +199,12 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                         transition={{ duration: 0.15 }}
                         // El clic en la lista no le saca el foco al buscador.
                         onMouseDown={(e) => e.preventDefault()}
-                        className="absolute inset-x-0 z-30 mt-1 overflow-hidden rounded-xl border border-superficie-300 bg-superficie-50 shadow-xl"
+                        className="mt-2"
                     >
                         {cargando && (
                             <p
                                 role="status"
-                                className="flex items-center gap-2 p-4 text-sm text-texto-600"
+                                className="flex items-center gap-2 p-4"
                             >
                                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-superficie-400 border-t-acento-600 motion-reduce:animate-none" />
                                 Buscando…
@@ -197,12 +212,12 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                         )}
 
                         {fallo && (
-                            <p role="alert" className="p-4 text-sm">
+                            <p role="alert" className="p-4 font-bold text-peligro-700">
                                 {fallo}{' '}
                                 <button
                                     type="button"
                                     onClick={() => setIntento(intento + 1)}
-                                    className="font-semibold text-primario-700 underline"
+                                    className="enlace"
                                 >
                                     Reintentar
                                 </button>
@@ -212,9 +227,9 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                         {resultados?.length === 0 && !fallo && (
                             <p
                                 role="status"
-                                className="p-4 text-sm text-texto-600"
+                                className="p-4 font-bold"
                             >
-                                Sin coincidencias
+                                No encontramos ese ítem. Probá con otra palabra.
                             </p>
                         )}
 
@@ -222,7 +237,7 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                             id="resultados"
                             role="listbox"
                             ref={lista}
-                            className="max-h-[60vh] divide-y divide-superficie-300 overflow-y-auto overscroll-contain"
+                            className="space-y-3"
                         >
                             {resultados?.map((item, i) => (
                                 <li
@@ -232,10 +247,10 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                                     aria-selected={i === activo}
                                     onClick={() => agregar(item)}
                                     onMouseMove={() => setActivo(i)}
-                                    className={`flex cursor-pointer flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:justify-between sm:gap-4 ${i === activo ? 'bg-primario-50' : ''}`}
+                                    className={`flex cursor-pointer flex-col gap-2 rounded-xl border-2 p-4 sm:flex-row sm:justify-between sm:gap-4 ${i === activo ? 'border-primario-700 bg-primario-50' : 'border-superficie-400 bg-superficie-50'}`}
                                 >
                                     <div className="min-w-0">
-                                        <p className="break-words">
+                                        <p className="break-words text-lg font-bold">
                                             <span className="me-2 font-bold tabular-nums">
                                                 <Resaltado
                                                     texto={item.codigo}
@@ -254,9 +269,9 @@ export default function BuscadorItems({ presupuestoId, onAgregar }) {
                                         </p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
-                                        <span className="font-semibold tabular-nums">
+                                        <span className="text-xl font-bold tabular-nums text-acento-700">
                                             {item.precio === null
-                                                ? 'Sin precio en este preciario'
+                                                ? 'Sin precio en la lista'
                                                 : formatPesos(item.precio)}
                                         </span>
                                         <span className="text-xs text-texto-600">

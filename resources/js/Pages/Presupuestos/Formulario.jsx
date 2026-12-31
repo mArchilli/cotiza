@@ -18,7 +18,7 @@ export const valoresDe = (presupuesto = {}) => ({
 
 export default function Formulario({ data, setData, errors }) {
     return (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {campos.map(({ nombre, etiqueta, ancho, ...resto }) => (
                 <div key={nombre} className={ancho ? 'sm:col-span-2' : ''}>
                     <InputLabel htmlFor={nombre} value={etiqueta} />

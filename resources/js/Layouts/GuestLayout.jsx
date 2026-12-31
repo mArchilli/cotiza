@@ -5,7 +5,7 @@ import TransicionPagina from '@/Components/TransicionPagina';
 import { Link } from '@inertiajs/react';
 
 const claseLogo =
-    'w-fit rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500';
+    'inline-flex min-h-12 w-fit items-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500';
 
 export default function GuestLayout({ children }) {
     return (
@@ -32,7 +32,7 @@ export default function GuestLayout({ children }) {
                 <TransicionPagina className="w-full max-w-sm">
                     <Link
                         href="/"
-                        className={`mx-auto mb-8 block text-primario-800 lg:hidden ${claseLogo}`}
+                        className={`mx-auto mb-8 flex max-w-full text-primario-800 lg:hidden ${claseLogo}`}
                     >
                         <ApplicationLogo className="h-11 w-auto" />
                     </Link>

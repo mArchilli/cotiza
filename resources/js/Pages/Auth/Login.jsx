@@ -67,7 +67,7 @@ export default function Login({ status, canResetPassword }) {
                 </div>
 
                 <div className="mt-4">
-                    <label className="flex w-fit items-center">
+                    <label className="flex min-h-12 w-fit cursor-pointer items-center">
                         <Checkbox
                             name="remember"
                             checked={data.remember}
@@ -92,7 +92,7 @@ export default function Login({ status, canResetPassword }) {
                     {canResetPassword && (
                         <Link
                             href={route('password.request')}
-                            className="rounded text-sm font-semibold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                            className="enlace"
                         >
                             ¿Olvidaste tu contraseña?
                         </Link>

@@ -57,6 +57,15 @@ class PresupuestoItemController extends Controller
         return $this->respuesta($presupuesto);
     }
 
+    /** "Está bien así": da por revisado el precio sin tocarlo. */
+    public function revisado(Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse
+    {
+        Gate::authorize('update', $presupuesto);
+        $this->editor->darPorRevisado($presupuesto, $item);
+
+        return $this->respuesta($presupuesto);
+    }
+
     public function destroy(Presupuesto $presupuesto, PresupuestoItem $item): JsonResponse
     {
         Gate::authorize('update', $presupuesto);

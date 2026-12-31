@@ -65,5 +65,8 @@ export default function useGuardado() {
         return resultado;
     }, []);
 
-    return { estado, enviar };
+    // Para esperar a que termine lo que se está guardando.
+    const esperar = useCallback(() => cola.current, []);
+
+    return { estado, enviar, esperar };
 }

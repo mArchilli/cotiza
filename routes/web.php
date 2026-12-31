@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\PreciarioController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PresupuestoController;
 use App\Http\Controllers\PresupuestoItemController;
+use App\Http\Controllers\PresupuestoPreciarioController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -60,9 +61,15 @@ Route::middleware('auth')->controller(PresupuestoController::class)->prefix('pre
     Route::post('/', 'store')->name('store');
     Route::get('{presupuesto}', 'show')->name('show');
     Route::get('{presupuesto}/editar', 'edit')->name('edit');
+    Route::get('{presupuesto}/vista-previa', 'vistaPrevia')->name('vista-previa');
     Route::put('{presupuesto}', 'update')->name('update');
     Route::post('{presupuesto}/duplicar', 'duplicar')->name('duplicar');
     Route::delete('{presupuesto}', 'destroy')->name('destroy');
+});
+
+Route::middleware('auth')->controller(PresupuestoPreciarioController::class)->prefix('presupuestos/{presupuesto}/preciario')->name('presupuestos.preciario.')->group(function () {
+    Route::get('vista-previa', 'vistaPrevia')->name('vista-previa');
+    Route::post('/', 'aplicar')->name('aplicar');
 });
 
 // Editor de ítems: responde JSON. {item} se busca dentro del presupuesto.
@@ -72,6 +79,7 @@ Route::middleware('auth')->controller(PresupuestoItemController::class)->prefix(
     Route::post('items/libre', 'libre')->name('items.libre');
     Route::patch('items/{item}', 'update')->name('items.update');
     Route::delete('items/{item}', 'destroy')->name('items.destroy');
+    Route::post('items/{item}/revisado', 'revisado')->name('items.revisado');
 });
 
 Route::middleware('auth')->group(function () {

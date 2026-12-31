@@ -11,6 +11,7 @@ use App\Presupuestos\GestorPresupuestos;
 use App\Support\NormalizadorUnidad;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -75,12 +76,33 @@ class PresupuestoController extends Controller
                 ...$this->encabezado($presupuesto),
                 'etiqueta' => $presupuesto->etiqueta(),
                 'preciario' => $presupuesto->preciario->nombre,
+                'preciarioId' => $presupuesto->preciario_id,
+                'versionId' => $presupuesto->preciario_version_id,
                 'mesBase' => $presupuesto->version->mes_base->toDateString(),
             ],
+            'preciarios' => $this->opcionesDePreciario($presupuesto),
+            'preciosNuevos' => $this->preciosNuevos($presupuesto),
             ...$ficha->armar($presupuesto),
             // Para el modal de ítem libre.
             'catalogoRubros' => Rubro::orderBy('numero')->get(['id', 'numero', 'nombre']),
             'unidades' => NormalizadorUnidad::CONOCIDAS,
+        ]);
+    }
+
+    /** Provisoria: la vista previa completa es la fase 12. */
+    public function vistaPrevia(Presupuesto $presupuesto): Response
+    {
+        Gate::authorize('view', $presupuesto);
+        $presupuesto->load('preciario', 'version');
+
+        return Inertia::render('Presupuestos/VistaPrevia', [
+            'presupuesto' => [
+                ...$this->encabezado($presupuesto),
+                'etiqueta' => $presupuesto->etiqueta(),
+                'preciario' => $presupuesto->preciario->nombre,
+                'mesBase' => $presupuesto->version->mes_base->toDateString(),
+            ],
+            'total' => $presupuesto->total,
         ]);
     }
 
@@ -89,7 +111,12 @@ class PresupuestoController extends Controller
         Gate::authorize('update', $presupuesto);
 
         return Inertia::render('Presupuestos/Editar', [
-            'presupuesto' => [...$this->encabezado($presupuesto), 'etiqueta' => $presupuesto->etiqueta()],
+            'presupuesto' => [
+                ...$this->encabezado($presupuesto),
+                'etiqueta' => $presupuesto->etiqueta(),
+                'preciario' => $presupuesto->preciario->nombre,
+                'mesBase' => $presupuesto->version->mes_base->toDateString(),
+            ],
         ]);
     }
 
@@ -116,6 +143,40 @@ class PresupuestoController extends Controller
         $presupuesto->delete();
 
         return redirect()->route('presupuestos.index')->with('exito', "Eliminamos {$presupuesto->etiqueta()}.");
+    }
+
+    /**
+     * Para el switch de la ficha: el propio, con el mes que usa; los otros, con el vigente.
+     */
+    private function opcionesDePreciario(Presupuesto $presupuesto): Collection
+    {
+        return Preciario::query()
+            ->where(fn ($consulta) => $consulta->where('activo', true)->orWhere('id', $presupuesto->preciario_id))
+            ->orderBy('orden')
+            ->with('versionVigente')
+            ->get()
+            ->map(fn (Preciario $preciario) => [
+                'id' => $preciario->id,
+                'nombre' => $preciario->nombre,
+                'mesBase' => ($preciario->id === $presupuesto->preciario_id ? $presupuesto->version : $preciario->versionVigente)
+                    ?->mes_base->toDateString(),
+            ]);
+    }
+
+    /** La versión vigente de su preciario, si no es la que usa el presupuesto. */
+    private function preciosNuevos(Presupuesto $presupuesto): ?array
+    {
+        $vigente = $presupuesto->preciario->versionVigente;
+
+        if (! $vigente || $vigente->id === $presupuesto->preciario_version_id) {
+            return null;
+        }
+
+        return [
+            'mesBase' => $vigente->mes_base->toDateString(),
+            // La vigente también puede ser una anterior, si se volvió atrás una carga.
+            'anteriores' => $vigente->mes_base->lt($presupuesto->version->mes_base),
+        ];
     }
 
     private function resumen(Presupuesto $presupuesto): array

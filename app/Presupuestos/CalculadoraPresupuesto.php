@@ -5,7 +5,6 @@ namespace App\Presupuestos;
 use App\Enums\ModoPrecio;
 use App\Enums\TipoAjuste;
 use App\Models\Presupuesto;
-use App\Models\PresupuestoItem;
 use Illuminate\Support\Facades\DB;
 
 /** Todo con bcmath sobre strings: ningún importe pasa por float. */
@@ -38,13 +37,7 @@ class CalculadoraPresupuesto
             $items = $actual->items()->get()->keyBy('id');
 
             $resultado = $this->calcular(
-                $items->map(fn (PresupuestoItem $item) => new LineaCalculo(
-                    $item->modo_precio,
-                    $item->cantidad,
-                    $item->precio_unitario_preciario,
-                    $item->precio_unitario_manual,
-                    $item->total_manual,
-                ))->all(),
+                $items->map(LineaCalculo::de(...))->all(),
                 $actual->ajuste_tipo,
                 $actual->ajuste_valor,
             );

@@ -7,7 +7,7 @@ export default function InputLabel({
     return (
         <label
             {...props}
-            className={`block text-sm font-semibold text-texto-800 ${className}`}
+            className={`block text-base font-bold text-texto-800 ${className}`}
         >
             {value ? value : children}
         </label>

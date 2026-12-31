@@ -16,11 +16,12 @@ class PresupuestoItem extends Model
 
     protected $fillable = [
         'item_id', 'rubro_id', 'codigo', 'designacion', 'unidad', 'cantidad', 'modo_precio',
-        'precio_unitario_preciario', 'precio_unitario_manual', 'total_manual', 'orden',
+        'precio_unitario_preciario', 'precio_unitario_manual', 'total_manual', 'orden', 'revisar_precio',
     ];
 
     protected $attributes = [
         'modo_precio' => ModoPrecio::Preciario->value,
+        'revisar_precio' => false,
     ];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class PresupuestoItem extends Model
             'importe_base' => 'decimal:2',
             'importe_final' => 'decimal:2',
             'orden' => 'integer',
+            'revisar_precio' => 'boolean',
         ];
     }
 

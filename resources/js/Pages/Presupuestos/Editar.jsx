@@ -1,7 +1,9 @@
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
+import GuiaPasos from '@/Components/GuiaPasos';
 import PrimaryButton from '@/Components/PrimaryButton';
 import Tarjeta from '@/Components/Tarjeta';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { formatMes } from '@/lib/formato';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Formulario, { valoresDe } from './Formulario';
 
@@ -18,7 +20,10 @@ export default function Editar({ presupuesto }) {
     return (
         <AuthenticatedLayout
             header={
-                <EncabezadoPagina titulo={`Editar ${presupuesto.etiqueta}`} />
+                <>
+                    <GuiaPasos actual={1} />
+                    <EncabezadoPagina titulo={`Editar ${presupuesto.etiqueta}`} />
+                </>
             }
         >
             <Head title={`Editar ${presupuesto.etiqueta}`} />
@@ -30,13 +35,25 @@ export default function Editar({ presupuesto }) {
                         setData={setData}
                         errors={errors}
                     />
+                    <div>
+                        <p className="text-sm font-semibold text-texto-800">
+                            Preciario
+                        </p>
+                        <p className="mt-1">
+                            {presupuesto.preciario}, mes base{' '}
+                            {formatMes(presupuesto.mesBase)}
+                        </p>
+                        <p className="mt-1 text-sm text-texto-600">
+                            Se cambia desde la ficha del presupuesto.
+                        </p>
+                    </div>
                     <div className="flex flex-wrap items-center gap-4">
                         <PrimaryButton disabled={processing}>
                             Guardar cambios
                         </PrimaryButton>
                         <Link
                             href={route('presupuestos.show', presupuesto.id)}
-                            className="rounded text-sm font-semibold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                            className="enlace"
                         >
                             Cancelar
                         </Link>

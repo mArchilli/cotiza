@@ -76,7 +76,7 @@ export default function UpdateProfileInformation({
                                 href={route('verification.send')}
                                 method="post"
                                 as="button"
-                                className="rounded text-sm font-semibold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                                className="enlace"
                             >
                                 Hacé clic acá para reenviar el correo de verificación.
                             </Link>

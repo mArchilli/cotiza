@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 const clase =
-    'rounded-lg border border-texto-400 px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500';
+    'inline-flex min-h-12 items-center rounded-lg border-2 border-texto-400 px-4 py-2 text-base font-bold focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500';
 
 /** Anterior y siguiente para un paginador de Laravel. */
 export default function Paginacion({ pagina }) {
@@ -25,7 +25,7 @@ export default function Paginacion({ pagina }) {
     return (
         <nav
             aria-label="Paginación"
-            className="mt-4 flex items-center justify-between gap-3"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3"
         >
             {boton(pagina.prev_page_url, 'Anterior')}
             <span className="text-sm text-texto-600">

@@ -1,133 +1,111 @@
-import Importe from '@/Components/Importe';
+import DangerButton from '@/Components/DangerButton';
 import InputError from '@/Components/InputError';
-import Select from '@/Components/Select';
+import ModalConfirmacion from '@/Components/ModalConfirmacion';
+import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import { formatCantidad, formatPesos, parseNumeroAR } from '@/lib/formato';
 import axios from 'axios';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
+import { MODOS } from '../modos';
+import HojaPrecio from './HojaPrecio';
+import { problema } from './numeros';
 import { mensajeDe } from './useGuardado';
 
 const PAUSA_MS = 600;
 
-// Qué se edita en cada modo, con el nombre que espera el servidor.
-const CAMPO_DE_MODO = {
-    unitario_manual: ['unitario', 'precio_unitario_manual', 4],
-    total_manual: ['total', 'total_manual', 2],
-};
-
 export const columnas =
-    'lg:grid lg:grid-cols-[minmax(0,1fr)_9rem_15rem_9rem_5rem] lg:gap-4';
-
-function problema(texto, decimales) {
-    if (texto.trim() === '') return null;
-
-    const numero = parseNumeroAR(texto);
-
-    if (numero === null) return 'Escribí un número, por ejemplo 1.234,56.';
-    if (numero.startsWith('-')) return 'No puede ser negativo.';
-    if ((numero.split('.')[1] ?? '').replace(/0+$/, '').length > decimales) {
-        return `Hasta ${decimales} decimales.`;
-    }
-
-    return null;
-}
+    'xl:grid xl:grid-cols-[minmax(0,1fr)_12rem_13rem_11rem_13rem] xl:gap-4';
 
 export default function FilaItem({
     presupuestoId,
     item,
+    rubro,
     enviar,
     enfocar,
     onEnfocado,
 }) {
-    const inicial = {
-        modo: item.modo,
-        cantidad: formatCantidad(item.cantidad),
-        unitario: formatCantidad(item.precioManual),
-        total: formatCantidad(item.totalManual),
-    };
-    const [borrador, setBorrador] = useState(inicial);
+    const [cantidadTexto, setCantidad] = useState(formatCantidad(item.cantidad));
     const [errores, setErrores] = useState({});
-    const [confirmando, setConfirmando] = useState(false);
+    const [abierto, setAbierto] = useState(null);
     const [destello, setDestello] = useState(0);
-    const actual = useRef(inicial);
+    const texto = useRef(cantidadTexto);
+    const actual = useRef(item);
+    actual.current = item;
     const sucio = useRef(false);
     const espera = useRef(null);
     const fila = useRef(null);
     const cantidad = useRef(null);
-    const total = useRef(null);
     const sinAnimaciones = useReducedMotion();
 
-    const cambiar = (cambios) => {
-        actual.current = { ...actual.current, ...cambios };
-        setBorrador(actual.current);
-        sucio.current = true;
-        clearTimeout(espera.current);
-        espera.current = setTimeout(guardar, PAUSA_MS);
-    };
+    const nombre = item.codigo ?? 'ítem agregado a mano';
+
+    const parchear = (datos) =>
+        enviar(() =>
+            axios.patch(
+                route('presupuestos.items.update', [presupuestoId, item.id]),
+                datos,
+            ),
+        );
 
     function guardar() {
         clearTimeout(espera.current);
 
         if (!sucio.current) return;
 
-        const valores = actual.current;
-        const [clave, campo, decimales] = CAMPO_DE_MODO[valores.modo] ?? [];
-        const nuevos = {
-            cantidad: problema(valores.cantidad, 4),
-            ...(clave && { [campo]: problema(valores[clave], decimales) }),
-        };
-        setErrores(nuevos);
+        const mal = problema(texto.current, 4);
+        setErrores({ cantidad: mal });
 
-        if (Object.values(nuevos).some(Boolean)) return;
+        if (mal) return;
 
         sucio.current = false;
-        enviar(() =>
-            axios.patch(
-                route('presupuestos.items.update', [presupuestoId, item.id]),
-                {
-                    modo_precio: valores.modo,
-                    cantidad: valores.cantidad,
-                    ...(clave && { [campo]: valores[clave] }),
-                },
-            ),
-        ).catch((error) => {
+        parchear({
+            modo_precio: actual.current.modo,
+            cantidad: texto.current,
+        }).catch((error) => {
             sucio.current = true;
             setErrores({ general: mensajeDe(error) });
         });
     }
+
+    const cambiar = (valor) => {
+        texto.current = valor;
+        setCantidad(valor);
+        sucio.current = true;
+        clearTimeout(espera.current);
+        espera.current = setTimeout(guardar, PAUSA_MS);
+    };
+
+    // Al salir del campo: se guarda y queda escrito en formato argentino.
+    const salir = () => {
+        guardar();
+        const numero = parseNumeroAR(texto.current);
+
+        if (numero !== null && !numero.startsWith('-')) {
+            texto.current = formatCantidad(numero);
+            setCantidad(texto.current);
+        }
+    };
 
     // Lo que quede sin guardar se manda al salir de la pantalla.
     const ultimoGuardar = useRef(guardar);
     ultimoGuardar.current = guardar;
     useEffect(() => () => ultimoGuardar.current(), []);
 
-    // Al salir del campo: se guarda y queda escrito en formato argentino.
-    const salir = (clave) => () => {
+    const abrirPrecio = () => {
         guardar();
-        const numero = parseNumeroAR(actual.current[clave]);
-
-        if (numero !== null && !numero.startsWith('-')) {
-            actual.current = {
-                ...actual.current,
-                [clave]: formatCantidad(numero),
-            };
-            setBorrador(actual.current);
-        }
-    };
-
-    const cambiarModo = (modo) => {
-        guardar();
-        cambiar({ modo });
-        guardar();
+        setAbierto('precio');
     };
 
     useEffect(() => {
         if (enfocar?.id !== item.id) return;
 
-        const campo =
-            actual.current.modo === 'total_manual' ? total : cantidad;
-        campo.current?.focus();
+        const destino =
+            enfocar.campo === 'precio'
+                ? document.getElementById(`precio-${item.id}`)
+                : cantidad.current;
+        destino?.focus({ preventScroll: true });
         fila.current?.scrollIntoView({
             block: 'center',
             behavior: sinAnimaciones ? 'auto' : 'smooth',
@@ -136,40 +114,28 @@ export default function FilaItem({
         onEnfocado();
     }, [enfocar, item.id, onEnfocado, sinAnimaciones]);
 
-    const quitar = () =>
+    const quitar = () => {
+        setAbierto(null);
+        sucio.current = false;
         enviar(() =>
             axios.delete(
                 route('presupuestos.items.destroy', [presupuestoId, item.id]),
             ),
         ).catch((error) => setErrores({ general: mensajeDe(error) }));
+    };
 
-    const sinPrecioDeLista =
-        item.precioPreciario === null || Number(item.precioPreciario) === 0;
+    const darPorRevisado = () =>
+        enviar(() =>
+            axios.post(
+                route('presupuestos.items.revisado', [presupuestoId, item.id]),
+            ),
+        ).catch((error) => setErrores({ general: mensajeDe(error) }));
+
     const faltaPrecio =
+        !item.revisarPrecio &&
         item.codigo !== null &&
-        borrador.modo === 'unitario_manual' &&
-        sinPrecioDeLista &&
-        borrador.unitario.trim() === '';
-    const nombre = item.codigo ?? 'ítem libre';
-
-    const entrada = (clave, etiqueta, ref, error, extra = {}) => (
-        <>
-            <TextInput
-                ref={ref}
-                inputMode="decimal"
-                autoComplete="off"
-                aria-label={`${etiqueta} de ${nombre}`}
-                aria-invalid={!!error}
-                value={borrador[clave]}
-                onChange={(e) => cambiar({ [clave]: e.target.value })}
-                onBlur={salir(clave)}
-                onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-                className="block w-full min-w-0 text-right tabular-nums"
-                {...extra}
-            />
-            <InputError message={error} className="mt-1" />
-        </>
-    );
+        item.modo === 'unitario_manual' &&
+        item.precioManual === null;
 
     return (
         <motion.li
@@ -178,7 +144,7 @@ export default function FilaItem({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
-            className="relative px-4 py-4"
+            className="relative px-4 py-5"
         >
             {destello > 0 && (
                 <motion.span
@@ -190,162 +156,143 @@ export default function FilaItem({
                     className="pointer-events-none absolute inset-0 bg-acento-100"
                 />
             )}
-            <div className={`relative space-y-3 lg:space-y-0 ${columnas}`}>
-                <p className="min-w-0 break-words text-sm">
-                    <span
-                        className={`me-2 font-bold tabular-nums ${item.codigo ? '' : 'rounded bg-superficie-200 px-1.5 text-xs'}`}
-                    >
-                        {item.codigo ?? 'Libre'}
-                    </span>
-                    {item.designacion}
-                </p>
+            {item.revisarPrecio && (
+                <div className="relative mb-4 rounded-xl border-2 border-alerta-600 bg-alerta-100 p-4 text-alerta-900">
+                    <p className="text-lg font-bold">
+                        Revisá este precio: no estaba en el preciario nuevo
+                    </p>
+                    <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                        <PrimaryButton
+                            type="button"
+                            id={`precio-${item.id}`}
+                            onClick={abrirPrecio}
+                        >
+                            Cambiar precio
+                        </PrimaryButton>
+                        <SecondaryButton onClick={darPorRevisado} className="bg-superficie-50">
+                            Está bien así
+                        </SecondaryButton>
+                    </div>
+                </div>
+            )}
+            <div className={`relative space-y-4 xl:space-y-0 ${columnas}`}>
+                <div className="min-w-0">
+                    <p className="break-words text-lg font-bold xl:text-base">
+                        {item.designacion}
+                    </p>
+                    <p className="mt-1 break-words text-xs text-texto-600">
+                        {item.codigo === null
+                            ? 'Agregado a mano'
+                            : `Código ${item.codigo}`}
+                        {' · '}
+                        {rubro}
+                    </p>
+                </div>
 
                 <div>
-                    <p className="mb-1 text-xs text-texto-600 lg:hidden">
-                        Cantidad
-                        {borrador.modo === 'total_manual' && ' (opcional)'}
-                    </p>
-                    <div className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                            {entrada(
-                                'cantidad',
-                                'Cantidad',
-                                cantidad,
-                                errores.cantidad,
-                            )}
-                        </div>
-                        <span className="w-9 shrink-0 pt-2.5 text-sm text-texto-600">
-                            {item.unidad}
-                        </span>
-                    </div>
-                </div>
-
-                <div className="space-y-2">
-                    <Select
-                        aria-label={`Modo de precio de ${nombre}`}
-                        value={borrador.modo}
-                        onChange={(e) => cambiarModo(e.target.value)}
-                        className="block w-full"
+                    <label
+                        htmlFor={`cantidad-${item.id}`}
+                        className="mb-1 block text-base font-bold xl:sr-only"
                     >
-                        {item.codigo !== null && (
-                            <option
-                                value="preciario"
-                                disabled={item.precioPreciario === null}
-                            >
-                                Preciario
-                            </option>
-                        )}
-                        <option value="unitario_manual">
-                            Precio unitario propio
-                        </option>
-                        <option value="total_manual">
-                            Precio final directo
-                        </option>
-                    </Select>
-
-                    {borrador.modo === 'preciario' && (
-                        <Importe
-                            valor={item.precioPreciario ?? 0}
-                            className="text-sm"
+                        Cantidad
+                        {item.modo === 'total_manual' && ' (si querés)'}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <TextInput
+                            ref={cantidad}
+                            id={`cantidad-${item.id}`}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            aria-label={`Cantidad de ${nombre}`}
+                            aria-invalid={!!errores.cantidad}
+                            value={cantidadTexto}
+                            onChange={(e) => cambiar(e.target.value)}
+                            onBlur={salir}
+                            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+                            className="h-14 w-0 min-w-24 flex-1 text-right !text-2xl font-bold tabular-nums"
                         />
-                    )}
-
-                    {borrador.modo === 'unitario_manual' && (
-                        <div>
-                            {entrada(
-                                'unitario',
-                                'Precio unitario',
-                                null,
-                                errores.precio_unitario_manual,
-                                { placeholder: 'Precio unitario' },
-                            )}
-                            {item.precioPreciario !== null && (
-                                <p className="mt-1 text-right text-xs text-texto-600">
-                                    Preciario:{' '}
-                                    {formatPesos(item.precioPreciario)} ·{' '}
-                                    <button
-                                        type="button"
-                                        onClick={() => cambiarModo('preciario')}
-                                        className="font-semibold text-primario-700 underline"
-                                    >
-                                        Volver al preciario
-                                    </button>
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    {borrador.modo === 'total_manual' && (
-                        <div>
-                            {entrada(
-                                'total',
-                                'Precio final',
-                                total,
-                                errores.total_manual,
-                                { placeholder: 'Precio final' },
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex items-baseline justify-between gap-3 lg:block">
-                    <span className="text-xs text-texto-600 lg:hidden">
-                        Importe
-                    </span>
-                    <div>
-                        <Importe valor={item.importe} className="font-bold" />
-                        {item.importe !== item.importeBase && (
-                            <p className="text-right text-xs tabular-nums text-texto-500">
-                                sin ajuste: {formatPesos(item.importeBase)}
-                            </p>
-                        )}
+                        <span className="text-lg font-bold">{item.unidad}</span>
                     </div>
+                    <InputError message={errores.cantidad} className="mt-1" />
                 </div>
 
-                <div className="flex justify-end text-sm lg:block lg:text-right">
-                    {confirmando ? (
-                        <span className="inline-flex gap-3 lg:flex-col lg:gap-1">
-                            <button
-                                type="button"
-                                onClick={quitar}
-                                className="rounded font-bold text-peligro-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
-                            >
-                                Sí, quitar
-                            </button>
-                            <button
-                                type="button"
-                                autoFocus
-                                onClick={() => setConfirmando(false)}
-                                className="rounded text-texto-600 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
-                            >
-                                No
-                            </button>
-                        </span>
-                    ) : (
-                        <button
-                            type="button"
-                            aria-label={`Quitar ${nombre}`}
-                            onClick={() => setConfirmando(true)}
-                            className="rounded font-semibold text-peligro-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
-                        >
-                            Quitar
-                        </button>
+                <div className="min-w-0 xl:text-right">
+                    <p className="text-xs text-texto-600">{MODOS[item.modo]}</p>
+                    {item.modo !== 'total_manual' && (
+                        <p className="break-words text-lg font-bold tabular-nums">
+                            {item.modo === 'preciario'
+                                ? formatPesos(item.precioPreciario ?? 0)
+                                : item.precioManual === null
+                                  ? 'Sin precio'
+                                  : formatPesos(item.precioManual)}
+                        </p>
                     )}
+                </div>
+
+                <div className="rounded-lg bg-superficie-100 px-3 py-2 xl:bg-transparent xl:p-0 xl:text-right">
+                    <p className="text-xs text-texto-600 xl:sr-only">Importe</p>
+                    <p className="break-words text-2xl font-bold tabular-nums text-acento-700 xl:text-xl">
+                        {formatPesos(item.importe)}
+                    </p>
+                    {item.importe !== item.importeBase && (
+                        <p className="text-xs tabular-nums text-texto-600">
+                            sin ajuste: {formatPesos(item.importeBase)}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex flex-wrap gap-3 *:flex-1 xl:flex-col">
+                    {!item.revisarPrecio && (
+                        <SecondaryButton id={`precio-${item.id}`} onClick={abrirPrecio}>
+                            Cambiar precio
+                        </SecondaryButton>
+                    )}
+                    <SecondaryButton
+                        aria-label={`Quitar ${nombre}`}
+                        onClick={() => setAbierto('quitar')}
+                        className="!border-peligro-600 !text-peligro-700 hover:!bg-peligro-50"
+                    >
+                        Quitar
+                    </SecondaryButton>
                 </div>
             </div>
 
             {faltaPrecio && (
-                <p className="relative mt-2 rounded-lg bg-alerta-100 px-3 py-2 text-sm font-semibold text-alerta-800">
-                    Cargá el precio unitario:{' '}
-                    {item.precioPreciario === null
-                        ? 'este ítem no tiene precio en el preciario.'
-                        : 'este ítem figura en $ 0 en el preciario.'}
+                <p className="relative mt-3 rounded-xl bg-alerta-100 px-4 py-3 font-bold text-alerta-900">
+                    Falta el precio de este ítem. Tocá “Cambiar precio” para
+                    escribirlo.
                 </p>
             )}
             <InputError
                 message={errores.general ?? errores.modo_precio}
                 className="relative mt-2"
             />
+
+            <HojaPrecio
+                show={abierto === 'precio'}
+                item={item}
+                onClose={() => setAbierto(null)}
+                onGuardar={(datos) =>
+                    parchear({
+                        ...datos,
+                        // La cantidad escrita viaja junta, si se entiende.
+                        ...(!problema(texto.current, 4) && { cantidad: texto.current }),
+                    })
+                }
+            />
+
+            <ModalConfirmacion
+                show={abierto === 'quitar'}
+                titulo="¿Quitar este ítem?"
+                onClose={() => setAbierto(null)}
+                boton={
+                    <DangerButton type="button" onClick={quitar}>
+                        Sí, quitar el ítem
+                    </DangerButton>
+                }
+            >
+                <p className="break-words">{item.designacion}</p>
+            </ModalConfirmacion>
         </motion.li>
     );
 }

@@ -21,7 +21,7 @@ export default function Dashboard({
         >
             <Head title="Inicio" />
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <ResumenPresupuestos {...presupuestos} />
 
                 {preciarios && (
@@ -136,9 +136,9 @@ function ResumenPresupuestos({ total, ultimos }) {
                     <li key={p.id}>
                         <Link
                             href={route('presupuestos.show', p.id)}
-                            className="flex items-center justify-between gap-3 rounded py-3 hover:text-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                            className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 rounded py-3 hover:text-primario-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
                         >
-                            <span className="min-w-0 truncate font-semibold">
+                            <span className="min-w-0 break-words font-semibold">
                                 {p.etiqueta} · {p.escuela}
                             </span>
                             <Importe valor={p.total} />
@@ -149,7 +149,7 @@ function ResumenPresupuestos({ total, ultimos }) {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <Link
                     href={route('presupuestos.index')}
-                    className="rounded text-sm font-semibold text-primario-700 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500"
+                    className="enlace"
                 >
                     Ver todos
                 </Link>

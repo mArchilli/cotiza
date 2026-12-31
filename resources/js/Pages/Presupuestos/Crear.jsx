@@ -1,4 +1,5 @@
 import EncabezadoPagina from '@/Components/EncabezadoPagina';
+import GuiaPasos from '@/Components/GuiaPasos';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import Tarjeta from '@/Components/Tarjeta';
@@ -21,7 +22,12 @@ export default function Crear({ preciarios }) {
 
     return (
         <AuthenticatedLayout
-            header={<EncabezadoPagina titulo="Nuevo presupuesto" />}
+            header={
+                <>
+                    <GuiaPasos actual={1} />
+                    <EncabezadoPagina titulo="Nuevo presupuesto" />
+                </>
+            }
         >
             <Head title="Nuevo presupuesto" />
 

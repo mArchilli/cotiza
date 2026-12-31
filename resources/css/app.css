@@ -8,8 +8,55 @@
         --color-progreso: theme('colors.acento.500');
     }
 
+    /* Para que el foco no quede tapado por la barra fija de abajo. */
+    html {
+        scroll-padding-bottom: 14rem;
+    }
+
+    /* "Letra más grande": todo está en rem, así que escala junto. */
+    html.letra-grande {
+        font-size: 120%;
+    }
+
     body {
-        @apply bg-fondo-50 text-texto-900;
+        @apply bg-fondo-50 text-base text-texto-900;
+        overflow-wrap: break-word;
+    }
+
+    /* Para que nada empuje la pantalla hacia los costados. */
+    fieldset {
+        min-width: 0;
+    }
+
+    input,
+    select,
+    textarea,
+    svg,
+    img {
+        max-width: 100%;
+    }
+
+    input,
+    select,
+    textarea {
+        min-width: 0;
+    }
+
+    /* Nada que se toque mide menos de 48 px. */
+    button,
+    select,
+    textarea,
+    summary,
+    input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']) {
+        min-height: 3rem;
+    }
+
+    button {
+        min-width: 3rem;
+    }
+
+    input[type='file']::file-selector-button {
+        min-height: 3rem;
     }
 
     h1,
@@ -26,5 +73,24 @@
     /* Foco visible por defecto en todo lo interactivo. */
     :focus-visible {
         @apply outline outline-2 outline-offset-2 outline-acento-500;
+    }
+}
+
+@layer components {
+    /* Enlace suelto (no dentro de una oración): subrayado y fácil de tocar. */
+    .enlace {
+        @apply inline-flex min-h-12 min-w-12 items-center gap-1 rounded-lg font-bold text-primario-700 underline hover:text-primario-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-acento-500;
+    }
+}
+
+/* Pantallas muy angostas (celular con zoom al 200 %): se corta lo que no entra. */
+@media (max-width: 299px) {
+    body,
+    .break-words {
+        overflow-wrap: anywhere;
+    }
+
+    .whitespace-nowrap {
+        white-space: normal;
     }
 }
