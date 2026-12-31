@@ -35,7 +35,7 @@ Cotizá es una app web para armar **presupuestos de obra en pesos argentinos** a
 - **Ítem**: línea con código tipo `1.1` o `1.4`.
 - **Subítem**: código de tres niveles (ej. `1.4.3`).
 - **Subgrupo**: título sin código ni precio dentro de un ítem (ej. "GRIFERIAS").
-- **Unidad**: `m2`, `ml`, `m3`, `u`, `nº`, `gl`, `rollo`, `dia`. `n°` y `nº` se normalizan a `nº`.
+- **Unidad**: `m2`, `ml`, `m3`, `u`, `nº`, `gl`, `rollo`, `dia`, `mes`. `n°` y `nº` se normalizan a `nº`.
 
 ## Reglas de negocio
 
@@ -85,7 +85,7 @@ h. Desde cada presupuesto se puede **imprimir, exportar a PDF y a Excel**. Se gu
   - Fondo Compensador = Obra × 1,25, salvo el ítem `4.2.4`. (Es un dato observado, no una regla: los precios se importan, no se calculan.)
   - Fondo Compensador no tiene los ítems `10.7.16` a `10.7.26`.
   - Fondo Compensador repite el código `12.3.54` y corre los dos siguientes de 12.3 respecto de Obra. El importador lo detecta y sugiere `12.3.55` y `12.3.56`.
-  - 13 partidas tienen precio 0 y `22.40` usa la unidad `mes`, que no está entre las conocidas.
+  - 13 partidas tienen precio 0.
 
 ## Importador
 
@@ -111,10 +111,39 @@ Código en `app/Importacion/`. Cada paso es independiente:
 ### Conflictos y bloqueos
 
 - **Conflicto:** el código existe con otra designación. Si solo cambian mayúsculas, tildes, espacios o el punto final, no es conflicto sino un cambio.
-- Si la designación del archivo es la de otro ítem, se sugiere ese código y se resuelve con `--aplicar-sugerencias`. Si no hay sugerencia, se acepta el texto nuevo con `--actualizar-catalogo`.
-- No se aplica nada si quedan conflictos o códigos repetidos, falta el mes base o no hay ítems.
+- Si la designación del archivo es la de otro ítem, se sugiere ese código.
+- No se aplica nada si quedan conflictos o códigos repetidos sin decisión, falta el mes base o no hay ítems.
 - Los avisos (sin precio, precio 0, error de celda, etc.) **no bloquean**: revisarlos en la vista previa.
 - Los ítems que no vienen en el archivo no se borran: quedan sin precio en esa versión.
+
+### Decisiones por fila
+
+**Por qué:** el catálogo es compartido. Resolver todo junto (por ejemplo, "actualizar catálogo" al importar Fondo Compensador) pisaría los textos que usa Obra. Por eso cada caso se decide por separado (`App\Importacion\Decisiones`):
+
+| Caso | Opciones | Sin decidir |
+| --- | --- | --- |
+| Conflicto | `sugerido` (usar el código sugerido), `actualizar` (pisar el texto del catálogo), `mantener` (conservar el texto y cargar el precio ahí), `omitir` | Bloquea |
+| Código repetido | Qué fila se queda con el código; cada una de las otras, `sugerido` u `omitir` | Bloquea |
+| Cambio de texto o unidad (ítem o rubro) | Actualizar el catálogo sí o no | No se actualiza |
+
+Las decisiones van por **número de fila** (los repetidos, por código). Las opciones `--aplicar-sugerencias` y `--actualizar-catalogo` del comando son un atajo que arma esas mismas decisiones.
+
+### Carga desde el panel (solo superadmin)
+
+1. **Preciarios** (`/admin/preciarios`): versión vigente de cada uno, historial (marcar vigente; eliminar solo borradores) y cargas sin terminar.
+2. **Cargar archivo:** preciario y archivo `.xlsx` o `.csv` de hasta 10 MB.
+3. **Hoja y mes base:** la hoja de `config/cotiza.php` viene preseleccionada y el mes, detectado del archivo.
+4. **Vista previa** (`/admin/importaciones/{id}`): se recalcula cada vez leyendo el archivo guardado; en la base solo quedan las decisiones, que se guardan al elegirlas (se puede dejar y retomar).
+5. **Confirmar** (opción "vigente", marcada por defecto) aplica en una transacción. **Descartar** borra el archivo.
+
+Eliminar un borrador borra la versión y sus precios; **no** revierte los ítems ni los textos que esa carga agregó al catálogo.
+
+### Registro de importaciones
+
+Tabla `importaciones` (modelo `Importacion`): `preciario_id`, `user_id`, `archivo`, `nombre_original`, `hoja`, `mes_base`, `estado` (`pendiente`, `aplicada`, `descartada`), `decisiones` (json) y `preciario_version_id`.
+
+- El archivo se guarda en `storage/app/private/importaciones/` con nombre aleatorio; el original queda solo como dato. Los de cargas aplicadas se conservan.
+- `php artisan cotiza:limpiar-importaciones` borra archivo y registro de las pendientes y descartadas sin cambios hace más de 7 días. El scheduler lo corre una vez por día.
 
 ### Comando
 
@@ -181,6 +210,8 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Subdominio en hosting compartido de Hostinger.
 - PHP 8.3 o superior en el servidor (en local hoy hay 8.2 y `composer.json` pide `^8.2`).
 - **Sin queue workers**: nada puede depender de procesos en segundo plano.
+- Scheduler: hace falta un cron en el hosting, `* * * * * php /ruta/al/proyecto/artisan schedule:run`.
+- PHP tiene que aceptar subidas de al menos 10 MB (`upload_max_filesize` y `post_max_size`).
 - Los assets se compilan en local (`npm run build`).
 
 ## Forma de trabajo
@@ -205,6 +236,7 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 - Login: `app/Http/Requests/Auth/LoginRequest.php`
 - Superadmin: `database/seeders/SuperadminSeeder.php` + `config/cotiza.php`
 - Importador: `app/Importacion/` y `app/Console/Commands/ImportarPreciario.php`
+- Panel de preciarios: `app/Http/Controllers/Admin/` y `resources/js/Pages/Admin/{Preciarios,Importaciones}/`
 - Catálogo: modelos en `app/Models/`, `app/Support/NormalizadorUnidad.php`, `database/seeders/PreciarioSeeder.php`
 - Traducciones: `lang/es/` y `lang/es.json`
 - Textos de pantalla: escritos directo en español en `resources/js/`
@@ -219,8 +251,8 @@ Los Excel reales van en `storage/app/private/preciarios-originales/`. **No se co
 | 2 | Diseño y login | Hecha |
 | 3 | Catálogo | Hecha |
 | 4 | Importador | Hecha |
-| 5 | Pantalla de carga con vista previa | Pendiente |
-| 6 | Carga inicial | Pendiente |
+| 5 | Pantalla de carga con vista previa | Hecha |
+| 6 | Carga inicial real desde esa pantalla (la hace el dueño) | Pendiente |
 | 7 | Contratistas | Pendiente |
 | 8 | Presupuestos | Pendiente |
 | 9 | Editor de ítems | Pendiente |

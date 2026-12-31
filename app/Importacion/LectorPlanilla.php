@@ -24,15 +24,22 @@ class LectorPlanilla
         };
     }
 
-    private function leerXlsx(string $archivo, ?string $hoja): Planilla
+    /** @return list<string> nombres de las hojas de un .xlsx */
+    public function hojas(string $archivo): array
     {
         $lector = new Xlsx;
 
-        if (! $lector->canRead($archivo)) {
+        if (! is_file($archivo) || ! $lector->canRead($archivo)) {
             throw new ErrorImportacion('El archivo no es un Excel .xlsx válido.');
         }
 
-        $hojas = $lector->listWorksheetNames($archivo);
+        return $lector->listWorksheetNames($archivo);
+    }
+
+    private function leerXlsx(string $archivo, ?string $hoja): Planilla
+    {
+        $hojas = $this->hojas($archivo);
+        $lector = new Xlsx;
         $buscada = mb_strtolower(trim((string) $hoja));
         $nombre = collect($hojas)->first(fn (string $h) => mb_strtolower(trim($h)) === $buscada);
 

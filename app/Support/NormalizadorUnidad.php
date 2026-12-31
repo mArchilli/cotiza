@@ -4,12 +4,12 @@ namespace App\Support;
 
 /**
  * Unifica las distintas formas en que las planillas escriben una unidad.
- * Unidades conocidas: m2, ml, m3, u, nº, gl, rollo y dia. Una desconocida no
+ * Unidades conocidas: m2, ml, m3, u, nº, gl, rollo, dia y mes. Una desconocida no
  * es un error: se devuelve normalizada.
  */
 class NormalizadorUnidad
 {
-    public const CONOCIDAS = ['m2', 'ml', 'm3', 'u', 'nº', 'gl', 'rollo', 'dia'];
+    public const CONOCIDAS = ['m2', 'ml', 'm3', 'u', 'nº', 'gl', 'rollo', 'dia', 'mes'];
 
     private const EQUIVALENCIAS = [
         'n°' => 'nº',

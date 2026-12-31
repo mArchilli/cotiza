@@ -19,9 +19,20 @@ export default function AuthenticatedLayout({ header, children }) {
     const links = [
         { nombre: 'Inicio', ruta: 'dashboard' },
         ...(esSuperadmin
-            ? [{ nombre: 'Panel de administración', ruta: 'admin.panel' }]
+            ? [
+                  {
+                      nombre: 'Preciarios',
+                      ruta: 'admin.preciarios',
+                      // Las pantallas de carga también cuentan como esta sección.
+                      tambien: 'admin.importaciones.*',
+                  },
+                  { nombre: 'Panel de administración', ruta: 'admin.panel' },
+              ]
             : []),
     ];
+
+    const esActual = ({ ruta, tambien }) =>
+        route().current(ruta) || (!!tambien && route().current(tambien));
 
     return (
         <div className="min-h-screen bg-fondo-50">
@@ -36,13 +47,13 @@ export default function AuthenticatedLayout({ header, children }) {
                         </Link>
 
                         <div className="hidden items-center gap-1 md:flex">
-                            {links.map(({ nombre, ruta }) => (
+                            {links.map((link) => (
                                 <NavLink
-                                    key={ruta}
-                                    href={route(ruta)}
-                                    active={route().current(ruta)}
+                                    key={link.ruta}
+                                    href={route(link.ruta)}
+                                    active={esActual(link)}
                                 >
-                                    {nombre}
+                                    {link.nombre}
                                 </NavLink>
                             ))}
                         </div>
@@ -123,13 +134,13 @@ export default function AuthenticatedLayout({ header, children }) {
                             className="overflow-hidden md:hidden"
                         >
                             <div className="space-y-1 px-4 pb-3 pt-1">
-                                {links.map(({ nombre, ruta }) => (
+                                {links.map((link) => (
                                     <ResponsiveNavLink
-                                        key={ruta}
-                                        href={route(ruta)}
-                                        active={route().current(ruta)}
+                                        key={link.ruta}
+                                        href={route(link.ruta)}
+                                        active={esActual(link)}
                                     >
-                                        {nombre}
+                                        {link.nombre}
                                     </ResponsiveNavLink>
                                 ))}
                             </div>

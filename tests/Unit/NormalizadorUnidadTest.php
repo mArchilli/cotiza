@@ -18,7 +18,12 @@ test('normaliza las variantes de unidad', function (?string $entrada, ?string $e
     'espacio duro' => ["\u{00A0}gl\u{00A0}", 'gl'],
     'mayúsculas' => ['ROLLO', 'rollo'],
     'conocida sin cambios' => ['u', 'u'],
+    'mes' => [' MES ', 'mes'],
     'desconocida' => [' Bolsa ', 'bolsa'],
     'vacía' => ['   ', null],
     'null' => [null, null],
 ]);
+
+test('mes es una unidad conocida', function () {
+    expect(NormalizadorUnidad::CONOCIDAS)->toContain('mes');
+});

@@ -36,15 +36,19 @@ export default function Modal({
                     />
 
                     <div className="fixed inset-0 flex justify-center overflow-y-auto p-4">
+                        {/* La animación va adentro: DialogPanel tiene su propia prop "transition". */}
                         <DialogPanel
-                            as={motion.div}
-                            initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: 12, scale: 0.97 }}
-                            transition={{ duration: 0.2 }}
-                            className={`my-auto h-fit w-full overflow-hidden rounded-xl bg-superficie-50 shadow-xl ${anchos[maxWidth]}`}
+                            className={`my-auto h-fit w-full ${anchos[maxWidth]}`}
                         >
-                            {children}
+                            <motion.div
+                                initial={{ opacity: 0, y: 12, scale: 0.97 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: 12, scale: 0.97 }}
+                                transition={{ duration: 0.2 }}
+                                className="overflow-hidden rounded-xl bg-superficie-50 shadow-xl"
+                            >
+                                {children}
+                            </motion.div>
                         </DialogPanel>
                     </div>
                 </Dialog>

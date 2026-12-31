@@ -70,7 +70,8 @@ class ImportarPreciario extends Command
         );
 
         if ($this->option('vista-previa')) {
-            $comparacion = $comparador->comparar($parseo, $preciario, $opciones->aplicarSugerencias, $opciones->actualizarCatalogo);
+            $decisiones = $comparador->decisionesPorAtajo($parseo, $preciario, $opciones->aplicarSugerencias, $opciones->actualizarCatalogo);
+            $comparacion = $comparador->comparar($parseo, $preciario, $decisiones);
 
             $this->resumen($preciario, $parseo, $mesBase);
             $this->comparacion($comparacion);

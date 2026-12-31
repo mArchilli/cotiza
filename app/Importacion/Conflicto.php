@@ -12,5 +12,6 @@ final readonly class Conflicto
         public string $designacionArchivo,
         public ?string $sugerido,
         public bool $resuelto,
+        public ?string $decision = null,
     ) {}
 }

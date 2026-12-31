@@ -20,7 +20,9 @@ class AplicadorImportacion
     public function aplicar(ResultadoParseo $parseo, Preciario $preciario, OpcionesImportacion $opciones): ResultadoImportacion
     {
         return DB::transaction(function () use ($parseo, $preciario, $opciones) {
-            $comparacion = $this->comparador->comparar($parseo, $preciario, $opciones->aplicarSugerencias, $opciones->actualizarCatalogo);
+            $decisiones = $opciones->decisiones
+                ?? $this->comparador->decisionesPorAtajo($parseo, $preciario, $opciones->aplicarSugerencias, $opciones->actualizarCatalogo);
+            $comparacion = $this->comparador->comparar($parseo, $preciario, $decisiones);
             $mesBase = $opciones->mesBase ?? $parseo->mesBase;
 
             $bloqueos = $comparacion->bloqueos();
@@ -44,7 +46,7 @@ class AplicadorImportacion
                 'cargada_por' => $opciones->usuarioId,
             ]);
 
-            $this->guardar($parseo, $comparacion, $version, $opciones->actualizarCatalogo);
+            $this->guardar($parseo, $comparacion, $version);
 
             if ($opciones->vigente) {
                 $version->marcarVigente();
@@ -54,7 +56,7 @@ class AplicadorImportacion
         });
     }
 
-    private function guardar(ResultadoParseo $parseo, Comparacion $comparacion, PreciarioVersion $version, bool $actualizarCatalogo): void
+    private function guardar(ResultadoParseo $parseo, Comparacion $comparacion, PreciarioVersion $version): void
     {
         $rubros = Rubro::query()->get()->keyBy('numero');
 
@@ -65,7 +67,7 @@ class AplicadorImportacion
                     'nombre' => $rubro->nombre,
                     'orden' => $rubro->orden,
                 ]);
-            } elseif ($actualizarCatalogo) {
+            } elseif (isset($comparacion->actualizarRubros[$rubro->numero])) {
                 $rubros[$rubro->numero]->update(['nombre' => $rubro->nombre]);
             }
         }
@@ -87,7 +89,7 @@ class AplicadorImportacion
                     'subgrupo' => $parseado->subgrupo,
                     'orden' => $parseado->orden,
                 ]);
-            } elseif ($actualizarCatalogo) {
+            } elseif (isset($comparacion->actualizar[$parseado->fila])) {
                 $item->update($datos);
             }
 

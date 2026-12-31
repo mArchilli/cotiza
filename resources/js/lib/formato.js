@@ -27,3 +27,28 @@ export function formatNumero(valor, decimales = 2) {
         maximumFractionDigits: decimales,
     }).format(valor);
 }
+
+const MESES = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+    'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+/**
+ * Mes base a partir de "AAAA-MM-DD". No usa Date para no correr el día por la
+ * zona horaria.
+ *
+ * formatMes('2026-09-01'); // "septiembre 2026"
+ */
+export function formatMes(fecha) {
+    const [anio, mes] = fecha.split('-');
+
+    return `${MESES[Number(mes) - 1]} ${anio}`;
+}
+
+/** Fecha y hora locales a partir de una fecha ISO. */
+export function formatFecha(iso) {
+    return new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+    }).format(new Date(iso));
+}
